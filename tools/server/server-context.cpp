@@ -3527,6 +3527,10 @@ private:
                         res->cache_disk = prompt_cache->disk->get_stats();
                     }
 
+                    const llama_memory_kv_cache_stats kv_cache_stats = llama_memory_get_kv_cache_stats(llama_get_memory(ctx_tgt));
+                    res->kv_cache_used_cells  = kv_cache_stats.used_cells;
+                    res->kv_cache_total_cells = kv_cache_stats.total_cells;
+
                     if (task.metrics_reset_bucket) {
                         metrics.reset_bucket();
                     }

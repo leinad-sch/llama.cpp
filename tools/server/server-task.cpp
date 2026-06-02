@@ -1777,6 +1777,18 @@ std::string server_task_result_metrics::to_metrics() {
             "prompt_cache_disk_bytes",
             "Disk prompt cache: Size of the directory in bytes",
             (double) cache_disk.size
+        }, {
+            "kv_cache_used_cells",
+            "Number of KV cache cells currently in use",
+            (double) kv_cache_used_cells
+        }, {
+            "kv_cache_total_cells",
+            "Total number of KV cache cells",
+            (double) kv_cache_total_cells
+        }, {
+            "kv_cache_usage_ratio",
+            "Ratio of KV cache cells currently in use",
+            kv_cache_total_cells ? (double) kv_cache_used_cells / kv_cache_total_cells : 0.
         },
     };
 

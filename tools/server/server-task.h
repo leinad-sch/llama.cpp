@@ -633,6 +633,9 @@ struct server_task_result_metrics : server_task_result {
     // all zeros when the disk prompt cache is disabled
     server_prompt_cache_disk_stats cache_disk;
 
+    uint64_t kv_cache_used_cells  = 0;
+    uint64_t kv_cache_total_cells = 0;
+
     virtual json to_json() override;
 
     struct metric_item {

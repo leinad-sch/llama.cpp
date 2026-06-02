@@ -1313,6 +1313,9 @@ In *router mode* the query param `?model={model_id}` has to be set. This endpoin
 | `llamacpp:prompt_cache_disk_files` | Gauge | Number of files in the disk prompt cache directory, the files of other models included. |
 | `llamacpp:prompt_cache_disk_bytes` | Gauge | Size of the disk prompt cache directory in bytes, the files of other models included. |
 | `llamacpp:spec_decode_num_accepted_tokens_per_pos_total` | Counter | Accepted tokens per draft position (labeled `position="N"`; absent when spec-decode is off or before the first completed speculative request). |
+| `llamacpp:kv_cache_used_cells` | Gauge | Number of KV cache cells currently in use. |
+| `llamacpp:kv_cache_total_cells` | Gauge | Total number of KV cache cells. |
+| `llamacpp:kv_cache_usage_ratio` | Gauge | Ratio of KV cache cells currently in use. |
 
 ### POST `/slots/{id_slot}?action=save`: Save the prompt cache of the specified slot to a file.
 
