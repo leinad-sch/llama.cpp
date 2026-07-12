@@ -2747,6 +2747,7 @@ private:
             return;
         }
 
+
         // the checkpoints of the current task, of the last min-step tokens and the oldest one are kept
         // before the last min-step tokens, only the newest checkpoint of every min-step span is kept
         {
