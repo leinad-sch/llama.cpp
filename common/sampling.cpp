@@ -438,12 +438,6 @@ struct common_sampler * common_sampler_init(
         llama_sampler_chain_add(chain, smpl);
     }
 
-    if (rbudget && params.backend_sampling) {
-        LOG_WRN("%s: backend sampling is not compatible with reasoning budget, disabling\n", __func__);
-
-        params.backend_sampling = false;
-    }
-
     auto * result = new common_sampler {
         /* .params  = */ params,
         /* .grmr    = */ grmr,
@@ -673,7 +667,13 @@ llama_token common_sampler_sample(struct common_sampler * gsmpl, struct llama_co
         id = llama_get_sampled_token_ith(ctx, idx);
 
         if (id != LLAMA_TOKEN_NULL) {
-            GGML_ASSERT(!gsmpl->rbudget && "using reasoning budget in combination with backend sampling is not supported");
+            if (gsmpl->rbudget && common_reasoning_budget_get_state(gsmpl->rbudget) == REASONING_BUDGET_FORCING) {
+                const llama_token forced = common_reasoning_budget_get_forced_token(gsmpl->rbudget);
+                if (forced != LLAMA_TOKEN_NULL) {
+                    id = forced;
+                    LOG_DBG("%s: Reasoning budget in FORCING. Overriding with forced token: '%d'\n", __func__, id);
+                }
+            }
 
             if (grammar_should_apply(gsmpl) && !grammar_accepts(grmr, id)) {
                 LOG_DBG("%s: Backend sampler selected token: '%d', resampling on the CPU with the grammar\n", __func__, id);
@@ -902,17 +902,21 @@ llama_token_data_array * common_sampler_get_candidates(struct common_sampler * g
 
     if (do_sort && !res->sorted) {
         // remember the selected token before sorting
-        const llama_token id = res->data[res->selected].id;
+        const bool has_selected = res->selected >= 0 && (size_t)res->selected < res->size;
+        const llama_token id = has_selected ? res->data[res->selected].id : LLAMA_TOKEN_NULL;
 
         std::sort(res->data, res->data + res->size, [](const llama_token_data & a, const llama_token_data & b) {
             return a.p > b.p;
         });
 
         // restore the selected token after sorting
-        for (size_t i = 0; i < res->size; ++i) {
-            if (res->data[i].id == id) {
-                res->selected = i;
-                break;
+        res->selected = -1;
+        if (has_selected) {
+            for (size_t i = 0; i < res->size; ++i) {
+                if (res->data[i].id == id) {
+                    res->selected = i;
+                    break;
+                }
             }
         }
 
