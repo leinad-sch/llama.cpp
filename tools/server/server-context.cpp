@@ -405,9 +405,9 @@ struct server_slot {
         return true;
     }
 
-    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new) {
-        bool res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id);
-        if (!res) {
+    server_prompt_cache_load_result prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new) {
+        const auto res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id);
+        if (res == SERVER_PROMPT_CACHE_LOAD_RESULT_FAILED) {
             SLT_WRN(*this, "%s", "failed to load prompt from cache\n");
         }
 
@@ -1910,7 +1910,7 @@ private:
     }
 
     // call only when the task is sure to launch on the slot
-    void update_prompt_cache(server_slot & slot, const server_task & task) {
+    void update_prompt_cache(server_slot & slot, const server_task & task, bool selected_by_lru) {
         SRV_TRC("%s", "updating prompt cache\n");
 
         const int64_t t_start = ggml_time_us();
@@ -1919,7 +1919,10 @@ private:
 
         const auto lora = get_task_lora(task);
 
-        if (!slot.prompt_load(*prompt_cache, task.tokens, lora)) {
+        const auto load_result = slot.prompt_load(*prompt_cache, task.tokens, lora);
+
+        if (load_result == SERVER_PROMPT_CACHE_LOAD_RESULT_FAILED ||
+            (selected_by_lru && load_result == SERVER_PROMPT_CACHE_LOAD_RESULT_NO_MATCH)) {
             slot.prompt_clear();
 
             // with a unified KV cache, the restore can fail because idle slots still hold the cells it needs
@@ -1929,7 +1932,9 @@ private:
 
                 SLT_INF(slot, "%s", "retrying prompt restore after clearing idle slots\n");
 
-                if (!slot.prompt_load(*prompt_cache, task.tokens, lora)) {
+                const auto retry_result = slot.prompt_load(*prompt_cache, task.tokens, lora);
+                if (retry_result == SERVER_PROMPT_CACHE_LOAD_RESULT_FAILED ||
+                    (selected_by_lru && retry_result == SERVER_PROMPT_CACHE_LOAD_RESULT_NO_MATCH)) {
                     slot.prompt_clear();
                 }
             }
@@ -3155,8 +3160,13 @@ private:
                     }
 
                     // the task is not deferred past this point
+                    // an LRU-selected slot is a victim, not a verified cache hit
+                    if (plan.selected_by_lru && !prompt_cache && task.type == SERVER_TASK_TYPE_COMPLETION) {
+                        slot->prompt_clear();
+                    }
+
                     if (plan.update_cache && prompt_cache) {
-                        update_prompt_cache(*slot, task);
+                        update_prompt_cache(*slot, task, plan.selected_by_lru);
                     }
 
                     if (task.is_parent()) {
