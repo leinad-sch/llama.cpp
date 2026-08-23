@@ -225,7 +225,7 @@ bool server_prompt_cache::has_better(const server_prompt & prompt, const server_
     return find_better(prompt, tokens_new, lora_new, lcp) != states.cend();
 }
 
-bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot) {
+server_prompt_cache_load_result server_prompt_cache::load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot) {
     int lcp_best = 0;
 
     const auto it_found = find_better(prompt, tokens_new, lora_new, lcp_best);
@@ -244,7 +244,7 @@ bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tok
             if (n != size) {
                 SRV_ERR("failed to restore state with size %zu\n", size);
 
-                return false;
+                return SERVER_PROMPT_CACHE_LOAD_RESULT_FAILED;
             }
         }
 
@@ -259,7 +259,7 @@ bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tok
                 if (n != size) {
                     SRV_WRN("failed to restore state with size %zu\n", size);
 
-                    return false;
+                    return SERVER_PROMPT_CACHE_LOAD_RESULT_FAILED;
                 }
             }
         }
@@ -276,9 +276,11 @@ bool server_prompt_cache::load(server_prompt & prompt, const server_tokens & tok
         states.erase(it_best);
 
         SRV_TRC("slot %d: prompt cache restore took %.2f ms\n", id_slot, (ggml_time_us() - t_start) / 1000.0);
+
+        return SERVER_PROMPT_CACHE_LOAD_RESULT_RESTORED;
     }
 
-    return true;
+    return SERVER_PROMPT_CACHE_LOAD_RESULT_NO_MATCH;
 }
 
 void server_prompt_cache::update() {
@@ -351,6 +353,7 @@ server_slot_plan server_slot_sched::select(const std::vector<server_slot_info> &
     const server_slot_info * ret = nullptr;
 
     bool update_cache = false;
+    bool selected_by_lru = false;
 
     // if a specific slot is requested, use it (still goes through cache update logic below)
     if (task.id_slot != -1 && !slots.empty()) {
@@ -444,6 +447,7 @@ server_slot_plan server_slot_sched::select(const std::vector<server_slot_info> &
             SLT_INF(*ret, "selected slot by LRU, n_tokens = %d, t_last = %" PRId64 "\n", ret->prompt->n_tokens(), ret->t_last_used);
 
             update_cache = true;
+            selected_by_lru = true;
         }
     }
 
@@ -453,12 +457,12 @@ server_slot_plan server_slot_sched::select(const std::vector<server_slot_info> &
 
     // cache prompts only for the tasks that reuse them
     if (prompt_cache == nullptr || task.is_stateless()) {
-        return { ret->id, false };
+        return { ret->id, false, selected_by_lru };
     }
 
     // the checks above only tell if the outgoing state is worth saving
     // the cache can still hold a better start for this task, so ask it
     update_cache = update_cache || prompt_cache->has_better(*ret->prompt, task.tokens, lora);
 
-    return { ret->id, update_cache };
+    return { ret->id, update_cache, selected_by_lru };
 }
