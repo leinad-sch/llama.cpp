@@ -585,6 +585,7 @@ struct server_metrics {
 
     uint64_t n_decode     = 0;
     uint64_t n_busy_slots = 0;
+    uint64_t n_prefill_budget_steps = 0;
 
     uint64_t n_kv_preempted        = 0; // Requests paused because the KV cache was full
     uint64_t n_kv_preempted_tokens = 0; // Tokens whose KV cells were freed by it and must be recomputed

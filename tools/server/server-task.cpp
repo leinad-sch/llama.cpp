@@ -1749,6 +1749,10 @@ std::string server_task_result_metrics::to_metrics() {
             "prompt_cache_disk_evictions_total",
             "Disk prompt cache: Number of files removed to stay under the size limit",
             (double) cache_disk.n_evictions
+        }, {
+            "prefill_budget_steps_total",
+            "Number of server steps whose prompt tokens were capped by --prefill-budget-busy",
+            (double) metrics.n_prefill_budget_steps
         },
     };
 
