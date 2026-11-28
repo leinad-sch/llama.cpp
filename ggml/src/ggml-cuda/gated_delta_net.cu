@@ -1,6 +1,7 @@
 #include "gated_delta_net.cuh"
 #include "gated-delta-net-mma.cuh"
 #include "ggml-cuda/common.cuh"
+#include "gdn-chunk-sm70.cuh"
 
 #include <cstdint>
 
@@ -457,7 +458,7 @@ static void ggml_cuda_op_gated_delta_net_impl(
 
     const int64_t S_v      = nev0;
     const int64_t H        = nev1;
-    const int64_t n_tokens = nev2;
+    int64_t       n_tokens = nev2;
     const int64_t n_seqs   = nev3;
 
     const bool kda = (src_g->ne[0] == S_v);
@@ -514,6 +515,47 @@ static void ggml_cuda_op_gated_delta_net_impl(
         state_d           = cache->data;
         state_slot_stride = cache->slot_stride;
     }
+
+#if GGML_CUDA_GDN_CHUNK_SM70_COMPILED
+    {
+        const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+        const int64_t n_c = ggml_cuda_gdn_chunk_sm70_n_tokens(cc, S_v, H, neqk1, n_tokens, n_seqs, rq3, kda, K);
+        if (n_c > 0) {
+            ggml_cuda_pool_alloc<float> h_mid;
+            h_mid.alloc(ctx.pool(), H * S_v * S_v);
+
+            ggml_cuda_gdn_chunk_args args = {};
+            args.q   = q_d;
+            args.k   = k_d;
+            args.sq1 = sq1;
+            args.sq2 = sq2;
+            args.sk1 = sq1;
+            args.sk2 = sq2;
+            args.l2norm = false;
+            args.v        = v_d;
+            args.sv1      = sv1;
+            args.sv2      = sv2;
+            args.g        = g_d;
+            args.beta     = b_d;
+            args.s0       = s_d;
+            args.n_tokens = n_c;
+            args.H        = H;
+            args.H_k      = neqk1;
+            args.dst      = dst_d;
+            args.h_out    = h_mid.get();
+            ggml_cuda_gdn_chunk_sm70(ctx, args);
+
+            q_d  += n_c * sq2;
+            k_d  += n_c * sq2;
+            v_d  += n_c * sv2;
+            g_d  += n_c * sb2;
+            b_d  += n_c * sb2;
+            s_d  = h_mid.get();
+            dst_d += n_c * H * S_v;
+            n_tokens -= n_c;
+        }
+    }
+#endif
 
     const ggml_tensor * src_pend  = dst->src[6];
 
