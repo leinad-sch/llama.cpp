@@ -1168,6 +1168,8 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
     "get_rows(x)",
     "get_rows_back(x)",
     "set_rows(x)",
+    "seq_scatter(x)",
+    "seq_gather(x)",
     "diag(x)",
     "diag_mask_inf(x)",
     "diag_mask_zero(x)",
@@ -4144,6 +4146,55 @@ struct ggml_tensor * ggml_set_rows(
     result->src[0] = b;
     result->src[1] = c;
     result->src[2] = a; // note: order is weird due to legacy reasons (https://github.com/ggml-org/llama.cpp/pull/16063#discussion_r2385795931)
+
+    return result;
+}
+
+struct ggml_tensor * ggml_seq_scatter(
+        struct ggml_context * ctx,
+        struct ggml_tensor  * a,
+        int                   axis,
+        int64_t               t0,
+        int64_t               n) {
+    GGML_ASSERT(axis >= 0 && axis < GGML_MAX_DIMS);
+    GGML_ASSERT(t0 >= 0 && n >= 0);
+    GGML_ASSERT(t0 + n <= a->ne[axis]);
+    GGML_ASSERT(a->type == GGML_TYPE_F32 || a->type == GGML_TYPE_F16 || a->type == GGML_TYPE_I32);
+
+    int64_t ne[GGML_MAX_DIMS];
+    for (int i = 0; i < GGML_MAX_DIMS; i++) {
+        ne[i] = a->ne[i];
+    }
+
+    ne[axis] = n;
+
+    struct ggml_tensor * result = ggml_new_tensor(ctx, a->type, GGML_MAX_DIMS, ne);
+
+    ggml_set_op_params_i32(result, 0, axis);
+    ggml_set_op_params_i32(result, 1, (int32_t) t0);
+    ggml_set_op_params_i32(result, 2, (int32_t) n);
+
+    result->op     = GGML_OP_SEQ_SCATTER;
+    result->src[0] = a;
+
+    return result;
+}
+
+struct ggml_tensor * ggml_seq_gather(
+        struct ggml_context * ctx,
+        struct ggml_tensor  * a,
+        int                   axis,
+        enum ggml_type        type) {
+    GGML_ASSERT(axis >= 0 && axis < GGML_MAX_DIMS);
+    GGML_ASSERT(type == GGML_TYPE_F32 || type == GGML_TYPE_F16 || type == GGML_TYPE_I32);
+    GGML_ASSERT(a->type == GGML_TYPE_F32 || a->type == GGML_TYPE_F16 || a->type == GGML_TYPE_I32);
+
+    struct ggml_tensor * result = ggml_new_tensor(ctx, type, GGML_MAX_DIMS, a->ne);
+
+    ggml_set_op_params_i32(result, 0, axis);
+
+    result->op     = GGML_OP_SEQ_GATHER;
+    result->src[0] = a;
 
     return result;
 }

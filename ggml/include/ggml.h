@@ -417,6 +417,8 @@ extern "C" {
         GGML_OP_DSV4_HC_PRE,
         GGML_OP_DSV4_HC_POST,
         GGML_OP_TOP_K_MASK,
+        GGML_OP_SEQ_SCATTER,
+        GGML_OP_SEQ_GATHER,
 
         GGML_OP_UNARY,
 
@@ -1608,6 +1610,19 @@ extern "C" {
             struct ggml_tensor  * a,  // destination
             struct ggml_tensor  * b,  // source
             struct ggml_tensor  * c); // row indices
+
+    GGML_API struct ggml_tensor * ggml_seq_scatter(
+            struct ggml_context * ctx,
+            struct ggml_tensor  * a,
+            int                   axis,
+            int64_t               t0,
+            int64_t               n);
+
+    GGML_API struct ggml_tensor * ggml_seq_gather(
+            struct ggml_context * ctx,
+            struct ggml_tensor  * a,
+            int                   axis,
+            enum ggml_type        type);
 
     GGML_API struct ggml_tensor * ggml_diag(
         struct ggml_context     * ctx,
