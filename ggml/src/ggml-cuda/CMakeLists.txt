@@ -129,6 +129,10 @@ if (CUDAToolkit_FOUND)
                              ${GGML_SOURCES_CUDA}
                             )
 
+    target_include_directories(ggml-cuda PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/sm70-vendor"
+    )
+
     target_link_libraries(ggml-cuda PRIVATE ${CMAKE_DL_LIBS})
 
     if (GGML_CUDA_GRAPHS)
