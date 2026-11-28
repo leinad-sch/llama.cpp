@@ -516,8 +516,7 @@ static void ggml_cuda_op_gated_delta_net_impl(
         state_slot_stride = cache->slot_stride;
     }
 
-#if GGML_CUDA_GDN_CHUNK_SM70_COMPILED
-    {
+if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA)) {
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         const int64_t n_c = ggml_cuda_gdn_chunk_sm70_n_tokens(cc, S_v, H, neqk1, n_tokens, n_seqs, rq3, kda, K);
         if (n_c > 0) {
@@ -555,7 +554,6 @@ static void ggml_cuda_op_gated_delta_net_impl(
             n_tokens -= n_c;
         }
     }
-#endif
 
     const ggml_tensor * src_pend  = dst->src[6];
 
