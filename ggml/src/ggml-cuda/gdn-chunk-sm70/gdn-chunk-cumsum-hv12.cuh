@@ -7,7 +7,7 @@
 #undef alignas
 #define alignas _tl_orig_alignas
 #endif
-#include <tl_templates/cuda/scan.h>
+#include "tl_templates/cuda/scan.h"
 
 namespace gdn_chunk_sm70 {
 
