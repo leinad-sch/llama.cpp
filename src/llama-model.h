@@ -572,6 +572,9 @@ struct llama_layer {
     struct ggml_tensor * ssm_g_b    = nullptr;
     struct ggml_tensor * ssm_o_norm = nullptr;
 
+    // Raon-1 mini: reasoning effort steering vector
+    struct ggml_tensor * ffn_effort_steer = nullptr;
+
     // kimi-k3
     struct ggml_tensor * ssm_g           = nullptr; // full-rank KDA gate (replaces ssm_g_a/ssm_g_b)
     struct ggml_tensor * attn_res_score  = nullptr; // fused res_norm*res_proj, pre-attention

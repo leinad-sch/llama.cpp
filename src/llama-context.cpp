@@ -1691,6 +1691,14 @@ void llama_context::set_nextn_layer_offset(int32_t offset) {
     cparams.nextn_layer_offset = offset;
 }
 
+void llama_context::set_reasoning_effort_alpha(llama_seq_id seq_id, float alpha) {
+    if (seq_id < 0 || seq_id >= n_seq()) {
+        LLAMA_LOG_WARN("%s: invalid seq_id %d\n", __func__, seq_id);
+        return;
+    }
+    cparams.effort_alpha[seq_id] = alpha;
+}
+
 void llama_context::set_causal_attn(bool value) {
     LLAMA_LOG_DEBUG("%s: value = %d\n", __func__, value);
 
@@ -4799,6 +4807,17 @@ void llama_set_embeddings_layer_inp(llama_context * ctx, uint32_t lid, bool valu
 
 void llama_set_nextn_layer_offset(llama_context * ctx, int32_t offset) {
     ctx->set_nextn_layer_offset(offset);
+}
+
+void llama_set_reasoning_effort_alpha(llama_context * ctx, llama_seq_id seq_id, float alpha) {
+    if (!ctx) {
+        return;
+    }
+    if (alpha < 0.0f) {
+        LLAMA_LOG_WARN("%s: invalid reasoning effort alpha %f, must be non-negative, ignored\n", __func__, alpha);
+        return;
+    }
+    ctx->set_reasoning_effort_alpha(seq_id, alpha);
 }
 
 llama_memory_t llama_get_memory(const struct llama_context * ctx) {

@@ -271,6 +271,12 @@ class Keys:
         # single-pass mHC: each sublayer collapses with the previous pre-mix (DeepSeek-V4.1)
         SINGLE_PASS          = "{arch}.hyper_connection.single_pass"
 
+    class ReasoningEffort:
+        NAMES     = "{arch}.reasoning_effort.names"
+        ALPHA     = "{arch}.reasoning_effort.alpha"
+        DEFAULT   = "{arch}.reasoning_effort.default"
+        LAYERS    = "{arch}.reasoning_effort.layers"
+
     class Engram:  # deepseek41; the table uses the PerLayerEmbedding keys
         PAD_TOKEN_ID          = "{arch}.engram.pad_token_id"
         TOKEN_MAP             = "{arch}.engram.token_map"
@@ -889,6 +895,7 @@ class MODEL_TENSOR(IntEnum):
     FFN_GATE_SHEXP       = auto()
     FFN_DOWN_SHEXP       = auto()
     FFN_UP_SHEXP         = auto()
+    FFN_EFFORT_STEER     = auto()
     FFN_GATE_CHEXP       = auto()
     FFN_DOWN_CHEXP       = auto()
     FFN_UP_CHEXP         = auto()
@@ -1921,6 +1928,7 @@ TENSOR_NAMES: dict[MODEL_TENSOR, str] = {
     MODEL_TENSOR.FFN_GATE_SHEXP:            "blk.{bid}.ffn_gate_shexp",
     MODEL_TENSOR.FFN_DOWN_SHEXP:            "blk.{bid}.ffn_down_shexp",
     MODEL_TENSOR.FFN_UP_SHEXP:              "blk.{bid}.ffn_up_shexp",
+    MODEL_TENSOR.FFN_EFFORT_STEER:          "blk.{bid}.ffn_effort_steer",
     MODEL_TENSOR.FFN_GATE_CHEXP:            "blk.{bid}.ffn_gate_chexps",
     MODEL_TENSOR.FFN_DOWN_CHEXP:            "blk.{bid}.ffn_down_chexps",
     MODEL_TENSOR.FFN_UP_CHEXP:              "blk.{bid}.ffn_up_chexps",
@@ -7187,6 +7195,7 @@ MODEL_TENSORS: dict[MODEL_ARCH, list[MODEL_TENSOR]] = {
         MODEL_TENSOR.FFN_GATE_SHEXP,
         MODEL_TENSOR.FFN_DOWN_SHEXP,
         MODEL_TENSOR.FFN_UP_SHEXP,
+        MODEL_TENSOR.FFN_EFFORT_STEER,
     ],
     MODEL_ARCH.TALKIE: [
         MODEL_TENSOR.TOKEN_EMBD,

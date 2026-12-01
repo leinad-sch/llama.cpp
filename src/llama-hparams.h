@@ -12,6 +12,8 @@
 #define LLAMA_MAX_EXPERTS 1024 // Kimi K3
 #define LLAMA_MAX_PLE_NGRAM 8  // qwen4exp, deepseek41 (all hash modules)
 #define LLAMA_MAX_PLE_HEADS 64 // qwen4exp, deepseek41 (all hash modules)
+#define LLAMA_MAX_EFFORTS 8
+#define LLAMA_MAX_EFFORT_NAME 16 // including the terminating zero
 
 enum llama_expert_gating_func_type {
     LLAMA_EXPERT_GATING_FUNC_TYPE_NONE           = 0,
@@ -147,6 +149,14 @@ struct llama_hparams {
     float f_norm_rms_eps;
     float f_norm_group_eps;
     float f_norm_rms_eps_latent = 0.0f; // RMS norm of the MLA q/kv latents (Raon-1 mini)
+
+    // reasoning effort steering: effort names and their alphas; the steered layers carry ffn_effort_steer
+    bool     effort_steering = false;
+    uint32_t n_effort        = 0;
+    int32_t  effort_default  = -1; // index of the effort of requests without one, -1: alpha 0
+    std::array<std::array<char, LLAMA_MAX_EFFORT_NAME>, LLAMA_MAX_EFFORTS> effort_name = {};
+    std::array<float, LLAMA_MAX_EFFORTS> effort_alpha = {};
+    std::array<bool, LLAMA_MAX_LAYERS> effort_layer = {};
 
     // post norms use their own epsilon
     float f_post_norm_eps = 0.0f;

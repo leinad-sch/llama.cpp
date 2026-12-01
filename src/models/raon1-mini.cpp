@@ -160,6 +160,9 @@ void llama_model_raon1_mini::load_arch_tensors(llama_model_loader &) {
                 layer.ffn_down_shexp = create_tensor(tn(LLM_TENSOR_FFN_DOWN_SHEXP, "weight", i), {n_ff_shexp, n_embd}, 0);
                 layer.ffn_up_shexp   = create_tensor(tn(LLM_TENSOR_FFN_UP_SHEXP,   "weight", i), {n_embd, n_ff_shexp}, 0);
             }
+            if (hparams.effort_layer[i]) {
+                layer.ffn_effort_steer = create_tensor(tn(LLM_TENSOR_FFN_EFFORT_STEER, "weight", i), {n_embd}, 0);
+            }
         }
     }
 }
@@ -421,6 +424,7 @@ llama_model_raon1_mini::graph::graph(const llm_graph_params & params) : llm_buil
     auto * inp_rs = inputs->get_recr();
     auto * inp_attn = inputs->get_attn();
     auto * out_ids = build_inp_out_ids();
+    inp_effort = build_inp_effort();
     GGML_ASSERT(ubatch.n_seqs != 0 && ubatch.equal_seqs());
     GGML_ASSERT(ubatch.n_tokens == ubatch.n_seq_tokens*ubatch.n_seqs);
 
@@ -460,6 +464,8 @@ llama_model_raon1_mini::graph::graph(const llm_graph_params & params) : llm_buil
                         layer.ffn_down_shexp, il);
                 moe = ggml_add(ctx0, moe, shared);
             }
+            // reasoning effort steering: the MoE output (shared + routed) plus alpha * vector, before the residual
+            moe = build_effort_steer(moe, layer.ffn_effort_steer, inp_effort, il);
             cur = moe;
         }
         inp = build_hc_post(inp, cur, post, comb, il);

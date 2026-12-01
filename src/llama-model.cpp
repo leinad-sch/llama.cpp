@@ -3756,6 +3756,30 @@ int32_t llama_model_n_layer_nextn(const llama_model * model) {
     return model->hparams.n_layer_nextn;
 }
 
+int32_t llama_model_reasoning_effort_count(const llama_model * model) {
+    return model->hparams.n_effort;
+}
+
+const char * llama_model_reasoning_effort_name(const llama_model * model, int32_t i) {
+    if (i < 0 || i >= model->hparams.n_effort) {
+        return nullptr;
+    }
+    return model->hparams.effort_name[i].c_str();
+}
+
+bool llama_model_reasoning_effort_alpha(const llama_model * model, const char * effort, float * alpha) {
+    if (effort == nullptr) {
+        return false;
+    }
+    for (int32_t i = 0; i < model->hparams.n_effort; ++i) {
+        if (model->hparams.effort_name[i] == effort) {
+            *alpha = model->hparams.effort_alpha[i];
+            return true;
+        }
+    }
+    return false;
+}
+
 llama_dflash_variant llama_model_dflash_variant(const llama_model * model) {
     const auto * dflash = dynamic_cast<const llama_model_dflash *>(model);
     if (dflash == nullptr) {

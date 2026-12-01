@@ -3469,6 +3469,8 @@ struct llama_model_raon1_mini : public llama_model_base {
         ggml_tensor * identity   = nullptr;
         ggml_tensor * chart_base = nullptr;
 
+        llm_graph_input_effort * inp_effort = nullptr;
+
         ggml_tensor * build_hc_pre(ggml_tensor * x, ggml_tensor * fn, ggml_tensor * scale,
                                    ggml_tensor * base, ggml_tensor ** post, ggml_tensor ** comb, int il);
 

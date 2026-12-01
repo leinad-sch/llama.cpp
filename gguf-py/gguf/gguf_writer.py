@@ -1193,6 +1193,18 @@ class GGUFWriter:
     def add_hyper_connection_single_pass(self, value: bool) -> None:
         self.add_bool(Keys.HyperConnection.SINGLE_PASS.format(arch=self.arch), value)
 
+    def add_reasoning_effort_names(self, names: list[str]) -> None:
+        self.add_array(Keys.ReasoningEffort.NAMES.format(arch=self.arch), names)
+
+    def add_reasoning_effort_alpha(self, alphas: list[float]) -> None:
+        self.add_array(Keys.ReasoningEffort.ALPHA.format(arch=self.arch), alphas)
+
+    def add_reasoning_effort_default(self, name: str) -> None:
+        self.add_string(Keys.ReasoningEffort.DEFAULT.format(arch=self.arch), name)
+
+    def add_reasoning_effort_layers(self, layers: list[int]) -> None:
+        self.add_array(Keys.ReasoningEffort.LAYERS.format(arch=self.arch), layers)
+
     def add_ple_layers(self, values: Sequence[int]) -> None:
         self.add_array(Keys.PerLayerEmbedding.LAYERS.format(arch=self.arch), values)
 

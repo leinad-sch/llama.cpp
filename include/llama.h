@@ -602,6 +602,14 @@ extern "C" {
     LLAMA_API int32_t llama_model_n_embd_out   (const struct llama_model * model);
     LLAMA_API int32_t llama_model_n_layer      (const struct llama_model * model);
     LLAMA_API int32_t llama_model_n_layer_nextn(const struct llama_model * model);
+
+    // Raon-1 mini reasoning effort steering
+    LLAMA_API int32_t llama_model_reasoning_effort_count(const struct llama_model * model);
+    LLAMA_API const char * llama_model_reasoning_effort_name(const struct llama_model * model, int32_t i);
+    LLAMA_API bool llama_model_reasoning_effort_alpha(const struct llama_model * model, const char * effort, float * alpha);
+
+    // Set the alpha for the active effort. 0 disables it. Only one effort is active per context.
+    LLAMA_API void llama_set_reasoning_effort_alpha(struct llama_context * ctx, llama_seq_id seq_id, float alpha);
     LLAMA_API int32_t llama_model_n_head       (const struct llama_model * model);
     LLAMA_API int32_t llama_model_n_head_kv    (const struct llama_model * model);
     LLAMA_API int32_t llama_model_n_swa        (const struct llama_model * model);

@@ -3043,6 +3043,20 @@ ggml_tensor * llm_graph_context::build_inp_attn_scale() const {
     return cur;
 }
 
+llm_graph_input_effort * llm_graph_context::build_inp_effort() const {
+    auto inp = std::make_unique<llm_graph_input_effort>(hparams, cparams);
+
+    auto & cur = inp->effort;
+
+    cur = ggml_new_tensor_1d(ctx0, GGML_TYPE_F32, n_tokens);
+    ggml_set_input(cur);
+    ggml_set_name(cur, "effort");
+
+    res->add_input(std::move(inp));
+
+    return inp.get();
+}
+
 ggml_tensor * llm_graph_context::build_inp_out_ids() const {
     // note: when all tokens are output, we could skip this optimization to spare the ggml_get_rows() calls,
     //       but this would make the graph topology depend on the number of output tokens, which can interfere with

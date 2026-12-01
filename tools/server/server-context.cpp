@@ -330,6 +330,9 @@ struct server_slot {
     int32_t n_keep  = 0;
     int32_t i_batch = -1;
 
+    // Raon-1 mini reasoning effort steering
+    float effort_alpha = 0.0f;
+
     // effective generation limit for the current task, -1 means unlimited
     int32_t n_predict_max = -1;
 
@@ -401,8 +404,8 @@ struct server_slot {
         return true;
     }
 
-    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new) {
-        bool res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id);
+    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, float effort_alpha, const std::vector<common_adapter_lora_info> & lora_new) {
+        bool res = prompt_cache.load(prompt, tokens, effort_alpha, lora_new, ctx_tgt, ctx_dft, id);
         if (!res) {
             SLT_WRN(*this, "%s", "failed to load prompt from cache\n");
         }
@@ -1908,7 +1911,15 @@ private:
 
         const auto lora = get_task_lora(task);
 
-        if (!slot.prompt_load(*prompt_cache, task.tokens, lora)) {
+        if (slot.prompt.effort_alpha != task.effort_alpha) {
+            SLT_TRC(slot, "clearing cache for reasoning effort alpha %g -> %g\n", slot.prompt.effort_alpha, task.effort_alpha);
+            slot.prompt_clear();
+        }
+        slot.prompt.effort_alpha = task.effort_alpha;
+
+        llama_set_reasoning_effort_alpha(ctx_tgt, slot.id, task.effort_alpha);
+
+        if (!slot.prompt_load(*prompt_cache, task.tokens, task.effort_alpha, lora)) {
             slot.prompt_clear();
 
             // with a unified KV cache, the restore can fail because idle slots still hold the cells it needs
@@ -1918,7 +1929,7 @@ private:
 
                 SLT_INF(slot, "%s", "retrying prompt restore after clearing idle slots\n");
 
-                if (!slot.prompt_load(*prompt_cache, task.tokens, lora)) {
+                if (!slot.prompt_load(*prompt_cache, task.tokens, task.effort_alpha, lora)) {
                     slot.prompt_clear();
                 }
             }
@@ -5492,6 +5503,24 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
                     params,
                     meta->logit_bias_eog,
                     data);
+
+            // reasoning effort steering: the model's efforts select their alpha, requests without one use the model's
+            // default effort, "none" (thinking off) uses its own alpha if the model defines it and 0 otherwise;
+            // other efforts are refused
+            if (model_tgt && llama_model_reasoning_effort_count(model_tgt) > 0) {
+                const llama_model * model = model_tgt;
+                const json effort = json_value(data, "reasoning_effort", json());
+                const std::string name = effort.is_string() ? effort.get<std::string>() : "";
+                const bool known = effort.is_null() ? llama_model_reasoning_effort_alpha(model, nullptr, &task.effort_alpha)
+                                                    : effort.is_string() && llama_model_reasoning_effort_alpha(model, name.c_str(), &task.effort_alpha);
+                if (!known && name != "none") {
+                    std::string names;
+                    for (int32_t j = 0; j < llama_model_reasoning_effort_count(model); ++j) {
+                        names += std::string(j ? ", " : "") + llama_model_reasoning_effort_name(model, j);
+                    }
+                    throw std::invalid_argument("reasoning_effort must be one of none, " + names + "; got " + effort.dump());
+                }
+            }
 
             task.apply_chat_session(chat_session);
 
