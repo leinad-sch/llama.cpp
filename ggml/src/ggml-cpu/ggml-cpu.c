@@ -2323,6 +2323,14 @@ static void ggml_compute_forward(struct ggml_compute_params * params, struct ggm
             {
                 // nop
             } break;
+        case GGML_OP_DIAG_MASK_INF:
+        case GGML_OP_DIAG_MASK_ZERO:
+        case GGML_OP_SEQ_SCATTER:
+        case GGML_OP_SEQ_GATHER:
+            {
+                GGML_ABORT("not implemented on CPU");
+            }
+            break;
         case GGML_OP_COUNT:
             {
                 GGML_ABORT("fatal error");

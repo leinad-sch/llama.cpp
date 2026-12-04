@@ -16,7 +16,7 @@ constexpr size_t COUNTER_OFFSET = A_BYTES + B_BYTES + C_BYTES;
 constexpr size_t WORK_BYTES = COUNTER_OFFSET + 256;
 static_assert(sizeof(ggml_cuda_fp8_sm70_counters) <= 256, "counter reservation");
 
-bool span(size_t rows, size_t cols, size_t stride, size_t element, size_t bytes, size_t & used) {
+static bool span(size_t rows, size_t cols, size_t stride, size_t element, size_t bytes, size_t & used) {
     if (rows == 0 || cols == 0 || cols > SIZE_MAX / element) { return false; }
     const size_t row = cols * element;
     if (stride < row || stride % element != 0 || (rows - 1) > (SIZE_MAX - row) / stride) { return false; }
@@ -24,16 +24,16 @@ bool span(size_t rows, size_t cols, size_t stride, size_t element, size_t bytes,
     return bytes >= used;
 }
 
-bool address_ok(const void * p, size_t bytes) {
+static bool address_ok(const void * p, size_t bytes) {
     return p && bytes <= UINTPTR_MAX - reinterpret_cast<uintptr_t>(p);
 }
 
-bool overlap(const void * a, size_t an, const void * b, size_t bn) {
+static bool overlap(const void * a, size_t an, const void * b, size_t bn) {
     const uintptr_t x = reinterpret_cast<uintptr_t>(a), y = reinterpret_cast<uintptr_t>(b);
     return x < y + bn && y < x + an;
 }
 
-ggml_cuda_fp8_sm70_status device_status() {
+static ggml_cuda_fp8_sm70_status device_status() {
     int device, major, minor;
     if (cudaGetDevice(&device) != cudaSuccess ||
         cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, device) != cudaSuccess ||
@@ -233,7 +233,7 @@ bool ggml_cuda_fp8_sm70_mul_mat_ok(const ggml_tensor * a, const ggml_tensor * b,
     if (a->ne[2] != 1 || a->ne[3] != 1 || b->ne[2] != 1 || b->ne[3] != 1 || c->ne[2] != 1 || c->ne[3] != 1) return false;
     if (a->ne[0] != b->ne[0] || a->ne[1] != c->ne[0] || b->ne[1] != c->ne[1]) return false;
     if (a->nb[0] != 1 || b->nb[0] != ggml_element_size(b) || c->nb[0] != sizeof(float)) return false;
-    if (a->nb[1] < a->ne[0] || b->nb[1] < b->ne[0]*ggml_element_size(b) || c->nb[1] < c->ne[0]*sizeof(float)) return false;
+    if (a->nb[1] < (size_t) a->ne[0] || b->nb[1] < b->ne[0]*ggml_element_size(b) || c->nb[1] < c->ne[0]*sizeof(float)) return false;
 
     if ((a->ne[1]-1)*a->nb[1] + a->ne[0] > ggml_nbytes(a)) return false;
     if ((b->ne[1]-1)*b->nb[1] + b->ne[0]*ggml_element_size(b) > ggml_nbytes(b)) return false;
