@@ -1692,7 +1692,7 @@ void llama_context::set_nextn_layer_offset(int32_t offset) {
 }
 
 void llama_context::set_reasoning_effort_alpha(llama_seq_id seq_id, float alpha) {
-    if (seq_id < 0 || seq_id >= n_seq()) {
+    if (seq_id < 0 || seq_id >= n_seq_max()) {
         LLAMA_LOG_WARN("%s: invalid seq_id %d\n", __func__, seq_id);
         return;
     }

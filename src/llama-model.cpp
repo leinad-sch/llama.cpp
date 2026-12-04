@@ -3764,7 +3764,7 @@ const char * llama_model_reasoning_effort_name(const llama_model * model, int32_
     if (i < 0 || i >= model->hparams.n_effort) {
         return nullptr;
     }
-    return model->hparams.effort_name[i].c_str();
+    return model->hparams.effort_name[i].data();
 }
 
 bool llama_model_reasoning_effort_alpha(const llama_model * model, const char * effort, float * alpha) {
@@ -3772,7 +3772,7 @@ bool llama_model_reasoning_effort_alpha(const llama_model * model, const char * 
         return false;
     }
     for (int32_t i = 0; i < model->hparams.n_effort; ++i) {
-        if (model->hparams.effort_name[i] == effort) {
+        if (strncmp(model->hparams.effort_name[i].data(), effort, LLAMA_MAX_EFFORT_NAME) == 0) {
             *alpha = model->hparams.effort_alpha[i];
             return true;
         }
