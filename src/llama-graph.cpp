@@ -3043,6 +3043,10 @@ ggml_tensor * llm_graph_context::build_inp_attn_scale() const {
     return cur;
 }
 
+void llm_graph_input_effort::set_input(const llama_ubatch * ubatch) {
+    GGML_UNUSED(ubatch);
+}
+
 llm_graph_input_effort * llm_graph_context::build_inp_effort() const {
     auto inp = std::make_unique<llm_graph_input_effort>(hparams, cparams);
 

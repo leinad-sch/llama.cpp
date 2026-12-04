@@ -400,6 +400,18 @@ ggml_tensor * llama_model_raon1_mini::graph::build_situ_ffn(
     return cur;
 }
 
+// reasoning effort steering: adds alpha * steer_vector to the MoE output
+// steer is [n_embd], effort is [n_tokens], result is [n_embd, n_tokens]
+ggml_tensor * llama_model_raon1_mini::graph::build_effort_steer(
+        ggml_tensor * moe, ggml_tensor * steer, llm_graph_input_effort * inp_effort, int il) {
+    if (!steer) return moe;
+    ggml_tensor * s = ggml_repeat_2d(ctx0, ggml_reshape_2d(ctx0, steer, n_embd, 1), n_embd, n_tokens);
+    ggml_tensor * e = ggml_repeat_2d(ctx0, ggml_reshape_2d(ctx0, inp_effort->effort, 1, n_tokens), n_embd, n_tokens);
+    ggml_tensor * contribution = ggml_mul(ctx0, s, e);
+    ggml_set_name(contribution, format("effort_steer_%d", il).c_str());
+    return ggml_add(ctx0, moe, contribution);
+}
+
 llama_model_raon1_mini::graph::graph(const llm_graph_params & params) : llm_build_delta_net_base(params) {
     const int64_t hc = hparams.dsv4_hc_mult;
     const int64_t nm = hc - 1;

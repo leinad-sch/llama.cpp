@@ -320,6 +320,24 @@ public:
     const llm_arch arch;
 };
 
+class llm_graph_input_effort : public llm_graph_input_i {
+public:
+    llm_graph_input_effort(const llama_hparams & hparams, const llama_cparams & cparams) : hparams(hparams), cparams(cparams) {}
+    virtual ~llm_graph_input_effort() = default;
+
+    void set_input(const llama_ubatch * ubatch) override;
+
+    bool can_reuse(const llm_graph_params & params) override {
+        GGML_UNUSED(params);
+        return true;
+    }
+
+    ggml_tensor * effort; // F32 [n_tokens]
+
+    const llama_hparams hparams;
+    const llama_cparams cparams;
+};
+
 class llm_graph_input_rs : public llm_graph_input_i {
 public:
     llm_graph_input_rs(const llama_memory_recurrent_context * mctx) : mctx(mctx) {}

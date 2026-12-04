@@ -3487,6 +3487,9 @@ struct llama_model_raon1_mini : public llama_model_base {
 
         ggml_tensor * build_situ_ffn(ggml_tensor * cur, ggml_tensor * up, ggml_tensor * gate,
                                      ggml_tensor * down, int il);
+
+        ggml_tensor * build_effort_steer(ggml_tensor * moe, ggml_tensor * steer,
+                                         llm_graph_input_effort * inp_effort, int il);
     };
 };
 
