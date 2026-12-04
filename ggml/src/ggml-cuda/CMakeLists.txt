@@ -198,6 +198,11 @@ if (CUDAToolkit_FOUND)
 
     set(CUDA_FLAGS -use_fast_math -extended-lambda)
 
+    # CUDA 13 deprecates the un-suffixed vector types (long4, longlong4, ...);
+    # the aligned _16a/_32a replacements do not exist before CUDA 13, so
+    # suppress the diagnostic rather than migrate the (partly vendored) code.
+    list(APPEND CUDA_FLAGS -diag-suppress 1444)
+
     if (GGML_CUDA_DEBUG)
         list(APPEND CUDA_FLAGS -lineinfo)
         add_compile_definitions(GGML_CUDA_DEBUG)
@@ -253,6 +258,9 @@ if (CUDAToolkit_FOUND)
 
     if (NOT MSVC)
         list(APPEND CUDA_CXX_FLAGS -Wno-pedantic)
+        # Silence host -Wdeprecated-declarations for the (partly vendored) code
+        # that still uses the CUDA 13-deprecated un-suffixed vector types.
+        list(APPEND CUDA_CXX_FLAGS -Wno-deprecated-declarations)
     else()
         # CCCL 3.2 onwards will require a cpp-standard-compliant preprocessor for MSVC
         # https://github.com/NVIDIA/cccl/pull/6827
