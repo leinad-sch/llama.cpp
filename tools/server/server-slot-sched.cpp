@@ -22,10 +22,7 @@ server_prompt_reuse server_prompt::get_reuse(int32_t n_prefix, bool has_new_toke
     // a state or a checkpoint is useful when its pos_min is below this threshold
     const auto pos_min_thold = std::max(0, n_swa > 0 ? pos_eval - n_swa + 2 : pos_eval);
 
-    // with enough per-token snapshots, the recurrent state can be rolled back to pos_next directly
-    const bool can_rollback = n_rs_seq > 0 && pos_min < pos_min_thold + (llama_pos) n_rs_seq;
-
-    if (pos_min < pos_min_thold || can_rollback) {
+    if (pos_min < pos_min_thold) {
         return res;
     }
 
