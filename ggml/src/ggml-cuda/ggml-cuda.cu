@@ -2265,15 +2265,15 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
         fusion.prec_src1 = ggml_prec_get_src(dst, 1);
     }
 
-    // skinny-repacked weights use a Volta-tuned layout, dispatch to the dedicated kernels
-    if (ggml_cuda_q8_skinny_is_repacked(src0)) {
-        ggml_cuda_mul_mat_q8_skinny(ctx, src0, src1, dst);
-        return false;
-    }
-    if (ggml_cuda_q4k_skinny_is_repacked(src0)) {
-        ggml_cuda_mul_mat_q4k_skinny(ctx, src0, src1, dst);
-        return false;
-    }
+    // skinny repack disabled: the base branch's mmq_few int8 MMA path is faster on V100 decode
+    // if (ggml_cuda_q8_skinny_is_repacked(src0)) {
+    //     ggml_cuda_mul_mat_q8_skinny(ctx, src0, src1, dst);
+    //     return false;
+    // }
+    // if (ggml_cuda_q4k_skinny_is_repacked(src0)) {
+    //     ggml_cuda_mul_mat_q4k_skinny(ctx, src0, src1, dst);
+    //     return false;
+    // }
 
     if constexpr (GGML_CUDA_FP8_SM70_COMPILED) {
         if (src0->type == GGML_TYPE_F8_E4M3) {
@@ -3661,9 +3661,9 @@ static enum ggml_status ggml_backend_cuda_graph_compute(ggml_backend_t backend, 
 
     ggml_cuda_set_device(cuda_ctx->device);
 
-    // repack eligible Q4_K / Q8_0 weights into the Volta-tuned skinny layout before fusion/dispatch
-    ggml_cuda_q8_skinny_prepass(*cuda_ctx, cgraph);
-    ggml_cuda_q4k_skinny_prepass(*cuda_ctx, cgraph);
+    // skinny repack disabled: the base branch's mmq_few int8 MMA path is faster on V100 decode
+    // ggml_cuda_q8_skinny_prepass(*cuda_ctx, cgraph);
+    // ggml_cuda_q4k_skinny_prepass(*cuda_ctx, cgraph);
 
     bool use_cuda_graph             = false;
     bool cuda_graph_update_required = false;
