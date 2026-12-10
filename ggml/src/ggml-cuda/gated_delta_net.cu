@@ -516,8 +516,25 @@ static void ggml_cuda_op_gated_delta_net_impl(
         state_slot_stride = cache->slot_stride;
     }
 
+    // debug: comprehensive GDN dispatch logging
+    static int gdn_dispatch_count = 0;
+    gdn_dispatch_count++;
+    if (gdn_dispatch_count <= 30) {
+        fprintf(stderr, "GDN dispatch #%d: n_tokens=%ld, S_v=%ld, H=%ld, VOLTA=%d, chunk_eligible=%d\n",
+            gdn_dispatch_count, n_tokens, S_v, H,
+            ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA),
+            (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64));
+    }
+
     // sm70 chunk kernel: only for prefill (large batches), not decode
+    // debug: log when chunk kernel actually triggers
     if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
+        static int chunk_trigger_count = 0;
+        chunk_trigger_count++;
+        if (chunk_trigger_count <= 20) {
+            fprintf(stderr, "GDN CHUNK TRIGGERED #%d: n_tokens=%ld, state_d=%p\n",
+                chunk_trigger_count, n_tokens, state_d);
+        }
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         const int64_t n_c = ggml_cuda_gdn_chunk_sm70_n_tokens(cc, S_v, H, neqk1, n_tokens, n_seqs, rq3, kda, K);
         if (n_c > 0) {
@@ -557,6 +574,14 @@ static void ggml_cuda_op_gated_delta_net_impl(
     }
 
     const ggml_tensor * src_pend  = dst->src[6];
+
+    // debug: log which GDN path will be taken
+    static int gdn_path_count = 0;
+    gdn_path_count++;
+    if (gdn_path_count <= 30) {
+        fprintf(stderr, "GDN path #%d: has_replay=%d, n_tokens_after_chunk=%ld\n",
+            gdn_path_count, src_pend != nullptr, n_tokens);
+    }
 
     gdn_replay_args rep = {};
     if (src_pend) {
