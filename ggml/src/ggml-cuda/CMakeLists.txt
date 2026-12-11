@@ -269,9 +269,12 @@ if (CUDAToolkit_FOUND)
 
     # Enable sm70 GDN chunk kernel (disable to test if code presence causes slowdown)
     # Can be overridden with -DGGML_CUDA_GDN_CHUNK_SM70_COMPILED=0 on the command line
+    message(STATUS "GGML_CUDA_GDN_CHUNK_SM70_COMPILED defined: ${GGML_CUDA_GDN_CHUNK_SM70_COMPILED}")
     if (DEFINED GGML_CUDA_GDN_CHUNK_SM70_COMPILED)
+        message(STATUS "Setting GGML_CUDA_GDN_CHUNK_SM70_COMPILED to: ${GGML_CUDA_GDN_CHUNK_SM70_COMPILED}")
         target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=${GGML_CUDA_GDN_CHUNK_SM70_COMPILED})
     else()
+        message(STATUS "GGML_CUDA_GDN_CHUNK_SM70_COMPILED not defined, using default: 1")
         target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=1)
     endif()
 else()
