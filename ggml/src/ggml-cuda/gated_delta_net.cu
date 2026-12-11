@@ -537,7 +537,7 @@ if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
             if (chunk_debug_count < 20) {
                 chunk_debug_count++;
                 fprintf(stderr, "GDN CHUNK TRIGGERED #%d: n_tokens=%lld, state_d=%p\n",
-                    chunk_debug_count, (long long) n_tokens, (void*) s_d);
+                    chunk_debug_count, (long long) n_tokens, (void*) const_cast<float *>(s_d));
             }
 
             ggml_cuda_pool_alloc<float> h_mid;
