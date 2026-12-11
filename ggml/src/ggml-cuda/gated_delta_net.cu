@@ -528,7 +528,7 @@ static void ggml_cuda_op_gated_delta_net_impl(
     }
 
 #if GGML_CUDA_GDN_CHUNK_SM70_COMPILED
-if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
+    if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         const int64_t n_c = ggml_cuda_gdn_chunk_sm70_n_tokens(cc, S_v, H, neqk1, n_tokens, n_seqs, rq3, kda, K);
         if (n_c > 0) {
@@ -540,29 +540,8 @@ if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
                     chunk_debug_count, (long long) n_tokens, (void*) const_cast<float *>(s_d));
             }
 
-            ggml_cuda_pool_alloc<float> h_mid;
-            h_mid.alloc(ctx.pool(), H * S_v * S_v);
-
-            ggml_cuda_gdn_chunk_args args = {};
-            args.q   = q_d;
-            args.k   = k_d;
-            args.sq1 = sq1;
-            args.sq2 = sq2;
-            args.sk1 = sq1;
-            args.sk2 = sq2;
-            args.l2norm = false;
-            args.v        = v_d;
-            args.sv1      = sv1;
-            args.sv2      = sv2;
-            args.g        = g_d;
-            args.beta     = b_d;
-            args.s0       = s_d;
-            args.n_tokens = n_c;
-            args.H        = H;
-            args.H_k      = neqk1;
-            args.dst      = dst_d;
-            args.h_out    = h_mid.get();
-            ggml_cuda_gdn_chunk_sm70(ctx, args);
+            try_gdn_chunk_sm70_impl(ctx, q_d, k_d, v_d, g_d, b_d, s_d, dst_d,
+                n_tokens, sq2, sv2, sb2, H, S_v, neqk1, n_seqs, rq3, kda, K);
 
             q_d  += n_c * sq2;
             k_d  += n_c * sq2;
