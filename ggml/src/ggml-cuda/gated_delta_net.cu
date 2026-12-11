@@ -425,6 +425,11 @@ static ggml_cuda_gdn_mma_args ggml_cuda_gdn_mma_args_from_tensor(const ggml_tens
 }
 
 bool ggml_cuda_gated_delta_net_prologue_supported(int device, const ggml_tensor * dst, const ggml_cuda_gated_delta_net_fused_cache & cache) {
+    // V100 (sm70) uses the chunk kernel for prefill, which conflicts with prologue fusion
+    if (ggml_cuda_info().devices[device].cc == GGML_CUDA_CC_VOLTA) {
+        return false;
+    }
+
     const ggml_tensor * v = dst->src[2];
     if (v->ne[0] != 128 || dst->src[3]->ne[0] != 1 || ggml_get_op_params_i32(dst, 0) > 1) {
         return false;
