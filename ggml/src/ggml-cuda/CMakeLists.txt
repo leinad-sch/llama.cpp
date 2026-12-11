@@ -204,7 +204,10 @@ if (CUDAToolkit_FOUND)
     endif()
 
     # Enable sm70 GDN chunk kernel (disable to test if code presence causes slowdown)
-    add_compile_definitions(GGML_CUDA_GDN_CHUNK_SM70_COMPILED=1)
+    # Can be overridden with -DGGML_CUDA_GDN_CHUNK_SM70_COMPILED=0 on the command line
+    if (NOT DEFINED GGML_CUDA_GDN_CHUNK_SM70_COMPILED)
+        add_compile_definitions(GGML_CUDA_GDN_CHUNK_SM70_COMPILED=1)
+    endif()
 
     if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "12.8")
         # Options are:
