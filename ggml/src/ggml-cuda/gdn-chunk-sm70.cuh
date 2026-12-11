@@ -2,12 +2,6 @@
 
 #include "common.cuh"
 
-#if defined(__CUDA_ARCH_LIST__)
-#define GGML_CUDA_GDN_CHUNK_SM70_COMPILED ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA)
-#else
-#define GGML_CUDA_GDN_CHUNK_SM70_COMPILED false
-#endif
-
 struct ggml_cuda_gdn_chunk_args {
     const float * q; const float * k;
     int64_t sq1, sq2, sk1, sk2;
