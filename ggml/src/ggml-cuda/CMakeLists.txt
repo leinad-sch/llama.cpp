@@ -203,14 +203,6 @@ if (CUDAToolkit_FOUND)
         add_compile_definitions(GGML_CUDA_DEBUG)
     endif()
 
-    # Enable sm70 GDN chunk kernel (disable to test if code presence causes slowdown)
-    # Can be overridden with -DGGML_CUDA_GDN_CHUNK_SM70_COMPILED=0 on the command line
-    if (DEFINED GGML_CUDA_GDN_CHUNK_SM70_COMPILED)
-        add_compile_definitions(GGML_CUDA_GDN_CHUNK_SM70_COMPILED=${GGML_CUDA_GDN_CHUNK_SM70_COMPILED})
-    else()
-        add_compile_definitions(GGML_CUDA_GDN_CHUNK_SM70_COMPILED=1)
-    endif()
-
     if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "12.8")
         # Options are:
         # - none (not recommended)
@@ -274,6 +266,14 @@ if (CUDAToolkit_FOUND)
     endif()
 
     target_compile_options(ggml-cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${CUDA_FLAGS}>")
+
+    # Enable sm70 GDN chunk kernel (disable to test if code presence causes slowdown)
+    # Can be overridden with -DGGML_CUDA_GDN_CHUNK_SM70_COMPILED=0 on the command line
+    if (DEFINED GGML_CUDA_GDN_CHUNK_SM70_COMPILED)
+        target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=${GGML_CUDA_GDN_CHUNK_SM70_COMPILED})
+    else()
+        target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=1)
+    endif()
 else()
     message(FATAL_ERROR "CUDA Toolkit not found")
 endif()
