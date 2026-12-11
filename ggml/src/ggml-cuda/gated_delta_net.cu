@@ -516,10 +516,28 @@ static void ggml_cuda_op_gated_delta_net_impl(
         state_slot_stride = cache->slot_stride;
     }
 
+    // Debug: log first 30 GDN dispatches
+    static int debug_count = 0;
+    if (debug_count < 30) {
+        debug_count++;
+        const bool is_volta = ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA);
+        const bool chunk_eligible = (is_volta && n_tokens >= 64);
+        fprintf(stderr, "GDN dispatch #%d: n_tokens=%lld, S_v=%lld, H=%lld, VOLTA=%d, chunk_eligible=%d\n",
+            debug_count, (long long) n_tokens, (long long) S_v, (long long) H, is_volta ? 1 : 0, chunk_eligible ? 1 : 0);
+    }
+
 if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         const int64_t n_c = ggml_cuda_gdn_chunk_sm70_n_tokens(cc, S_v, H, neqk1, n_tokens, n_seqs, rq3, kda, K);
         if (n_c > 0) {
+            // Debug: log first 20 chunk kernel triggers
+            static int chunk_debug_count = 0;
+            if (chunk_debug_count < 20) {
+                chunk_debug_count++;
+                fprintf(stderr, "GDN CHUNK TRIGGERED #%d: n_tokens=%lld, state_d=%p\n",
+                    chunk_debug_count, (long long) n_tokens, (void*) s_d);
+            }
+
             ggml_cuda_pool_alloc<float> h_mid;
             h_mid.alloc(ctx.pool(), H * S_v * S_v);
 
