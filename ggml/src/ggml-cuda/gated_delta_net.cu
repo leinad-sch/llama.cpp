@@ -458,7 +458,7 @@ static void ggml_cuda_op_gated_delta_net_impl(
 
     const int64_t S_v      = nev0;
     const int64_t H        = nev1;
-    int64_t       n_tokens = nev2;
+    const int64_t n_tokens = nev2;
     const int64_t n_seqs   = nev3;
 
     const bool kda = (src_g->ne[0] == S_v);
@@ -527,7 +527,16 @@ static void ggml_cuda_op_gated_delta_net_impl(
     }
 
     // sm70 chunk kernel: only for prefill (large batches), not decode
-    // debug: log when chunk kernel actually triggers
+    // use separate variables for chunk kernel to avoid affecting const optimization
+    const float * q_chunk  = q_d;
+    const float * k_chunk  = k_d;
+    const float * v_chunk  = v_d;
+    const float * g_chunk  = g_d;
+    const float * b_chunk  = b_d;
+    const float * s_chunk  = s_d;
+    float *       dst_chunk = dst_d;
+    int64_t       n_tokens_chunk = n_tokens;
+
     if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA) && n_tokens >= 64) {
         static int chunk_trigger_count = 0;
         chunk_trigger_count++;
@@ -542,34 +551,34 @@ static void ggml_cuda_op_gated_delta_net_impl(
             h_mid.alloc(ctx.pool(), H * S_v * S_v);
 
             ggml_cuda_gdn_chunk_args args = {};
-            args.q   = q_d;
-            args.k   = k_d;
+            args.q   = q_chunk;
+            args.k   = k_chunk;
             args.sq1 = sq1;
             args.sq2 = sq2;
             args.sk1 = sq1;
             args.sk2 = sq2;
             args.l2norm = false;
-            args.v        = v_d;
+            args.v        = v_chunk;
             args.sv1      = sv1;
             args.sv2      = sv2;
-            args.g        = g_d;
-            args.beta     = b_d;
-            args.s0       = s_d;
+            args.g        = g_chunk;
+            args.beta     = b_chunk;
+            args.s0       = s_chunk;
             args.n_tokens = n_c;
             args.H        = H;
             args.H_k      = neqk1;
-            args.dst      = dst_d;
+            args.dst      = dst_chunk;
             args.h_out    = h_mid.get();
             ggml_cuda_gdn_chunk_sm70(ctx, args);
 
-            q_d  += n_c * sq2;
-            k_d  += n_c * sq2;
-            v_d  += n_c * sv2;
-            g_d  += n_c * sb2;
-            b_d  += n_c * sb2;
-            s_d  = h_mid.get();
-            dst_d += n_c * H * S_v;
-            n_tokens -= n_c;
+            q_chunk  += n_c * sq2;
+            k_chunk  += n_c * sq2;
+            v_chunk  += n_c * sv2;
+            g_chunk  += n_c * sb2;
+            b_chunk  += n_c * sb2;
+            s_chunk  = h_mid.get();
+            dst_chunk += n_c * H * S_v;
+            n_tokens_chunk -= n_c;
         }
     }
 
@@ -580,7 +589,7 @@ static void ggml_cuda_op_gated_delta_net_impl(
     gdn_path_count++;
     if (gdn_path_count <= 30) {
         fprintf(stderr, "GDN path #%d: has_replay=%d, n_tokens_after_chunk=%ld\n",
-            gdn_path_count, src_pend != nullptr, n_tokens);
+            gdn_path_count, src_pend != nullptr, n_tokens_chunk);
     }
 
     gdn_replay_args rep = {};
@@ -614,10 +623,10 @@ static void ggml_cuda_op_gated_delta_net_impl(
     }
 
 #define GDN_LAUNCH_N(KDA, KEEP, REPLAY, N_TOKENS, REP) \
-    launch_gated_delta_net<KDA, KEEP, REPLAY>(q_d, k_d, v_d, g_d, b_d, s_d, dst_d, state_d, \
+    launch_gated_delta_net<KDA, KEEP, REPLAY>(q_chunk, k_chunk, v_chunk, g_chunk, b_chunk, s_chunk, dst_chunk, state_d, \
         S_v, H, N_TOKENS, n_seqs, sq1, sq2, sq3, sv1, sv2, sv3, \
         sb1, sb2, sb3, neqk1, rq3, scale, state_slot_stride, K, REP, stream)
-#define GDN_LAUNCH(KDA, KEEP, REPLAY) GDN_LAUNCH_N(KDA, KEEP, REPLAY, n_tokens, rep)
+#define GDN_LAUNCH(KDA, KEEP, REPLAY) GDN_LAUNCH_N(KDA, KEEP, REPLAY, n_tokens_chunk, rep)
 
     if (pro) {
         GGML_ASSERT(cache && ggml_cuda_gated_delta_net_prologue_supported(ctx.device, dst, *cache));
@@ -626,12 +635,12 @@ static void ggml_cuda_op_gated_delta_net_impl(
         rep.dt       = pro->dt;
         rep.a        = pro->a;
         if (src_pend) {
-            launch_gated_delta_net<false, false, true>(q_d, k_d, v_d, g_d, b_d, s_d, dst_d, state_d,
-                S_v, H, n_tokens, n_seqs, sq1, sq2, sq3, sv1, sv2, sv3,
+            launch_gated_delta_net<false, false, true>(q_chunk, k_chunk, v_chunk, g_chunk, b_chunk, s_chunk, dst_chunk, state_d,
+                S_v, H, n_tokens_chunk, n_seqs, sq1, sq2, sq3, sv1, sv2, sv3,
                 sb1, sb2, sb3, neqk1, rq3, scale, state_slot_stride, K, rep, stream, /*prologue =*/ true);
         } else {
-            launch_gated_delta_net<false, false, false>(q_d, k_d, v_d, g_d, b_d, s_d, dst_d, state_d,
-                S_v, H, n_tokens, n_seqs, sq1, sq2, sq3, sv1, sv2, sv3,
+            launch_gated_delta_net<false, false, false>(q_chunk, k_chunk, v_chunk, g_chunk, b_chunk, s_chunk, dst_chunk, state_d,
+                S_v, H, n_tokens_chunk, n_seqs, sq1, sq2, sq3, sv1, sv2, sv3,
                 sb1, sb2, sb3, neqk1, rq3, scale, state_slot_stride, K, rep, stream, /*prologue =*/ true);
         }
         return;
