@@ -112,6 +112,13 @@ if (CUDAToolkit_FOUND)
     endif()
     message(STATUS "Using CMAKE_CUDA_ARCHITECTURES=${CMAKE_CUDA_ARCHITECTURES} CMAKE_CUDA_ARCHITECTURES_NATIVE=${CMAKE_CUDA_ARCHITECTURES_NATIVE}")
 
+    # Enable sm70 GDN chunk kernel (disable to test if code presence causes slowdown)
+    # Can be overridden with -DGGML_CUDA_GDN_CHUNK_SM70_COMPILED=0 on the command line
+    if (NOT DEFINED GGML_CUDA_GDN_CHUNK_SM70_COMPILED)
+        set(GGML_CUDA_GDN_CHUNK_SM70_COMPILED 1)
+    endif()
+    message(STATUS "GGML_CUDA_GDN_CHUNK_SM70_COMPILED: ${GGML_CUDA_GDN_CHUNK_SM70_COMPILED}")
+
     file(GLOB   GGML_HEADERS_CUDA "*.cuh")
     list(APPEND GGML_HEADERS_CUDA "../../include/ggml-cuda.h")
 
@@ -123,6 +130,12 @@ if (CUDAToolkit_FOUND)
 
     ggml_cuda_fattn_instances(${CMAKE_CURRENT_SOURCE_DIR} SRCS)
     list(APPEND GGML_SOURCES_CUDA ${SRCS})
+
+    # When the feature is off the call site in gated_delta_net.cu is compiled out, so skip
+    # the source entirely; it pulls in the vendored sm70 headers otherwise.
+    if (GGML_CUDA_GDN_CHUNK_SM70_COMPILED EQUAL 0)
+        list(REMOVE_ITEM GGML_SOURCES_CUDA "${CMAKE_CURRENT_SOURCE_DIR}/gdn-chunk-sm70.cu")
+    endif()
 
     ggml_add_backend_library(ggml-cuda
                              ${GGML_HEADERS_CUDA}
@@ -267,16 +280,19 @@ if (CUDAToolkit_FOUND)
 
     target_compile_options(ggml-cuda PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${CUDA_FLAGS}>")
 
-    # Enable sm70 GDN chunk kernel (disable to test if code presence causes slowdown)
-    # Can be overridden with -DGGML_CUDA_GDN_CHUNK_SM70_COMPILED=0 on the command line
-    message(STATUS "GGML_CUDA_GDN_CHUNK_SM70_COMPILED defined: ${GGML_CUDA_GDN_CHUNK_SM70_COMPILED}")
-    if (DEFINED GGML_CUDA_GDN_CHUNK_SM70_COMPILED)
-        message(STATUS "Setting GGML_CUDA_GDN_CHUNK_SM70_COMPILED to: ${GGML_CUDA_GDN_CHUNK_SM70_COMPILED}")
-        target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=${GGML_CUDA_GDN_CHUNK_SM70_COMPILED})
-    else()
-        message(STATUS "GGML_CUDA_GDN_CHUNK_SM70_COMPILED not defined, using default: 1")
-        target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=1)
+    # CUDA 13 deprecates the vector types used by the vendored sm70 GDN chunk kernel headers
+    # (long4, longlong4, ulonglong4, double4 -> *_16a / *_32a). The headers are unmodified
+    # snapshots, so silence the warnings for this source instead of patching them.
+    if (CUDAToolkit_VERSION VERSION_GREATER_EQUAL "13")
+        set(GDN_CHUNK_SM70_SUPPRESS --diag-suppress 1444)
+        if (NOT MSVC)
+            list(APPEND GDN_CHUNK_SM70_SUPPRESS -Xcompiler -Wno-deprecated-declarations)
+        endif()
+        set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/gdn-chunk-sm70.cu" PROPERTIES
+            COMPILE_OPTIONS "${GDN_CHUNK_SM70_SUPPRESS}")
     endif()
+
+    target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_CHUNK_SM70_COMPILED=${GGML_CUDA_GDN_CHUNK_SM70_COMPILED})
 else()
     message(FATAL_ERROR "CUDA Toolkit not found")
 endif()
