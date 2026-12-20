@@ -553,14 +553,14 @@ static void ggml_cuda_op_gated_delta_net_t(
             h_mid.alloc(ctx.pool(), H * S_v * S_v);
 
             ggml_cuda_gdn_chunk_args args = {};
-            args.q   = q_d;
-            args.k   = k_d;
+            args.q   = (const float *) q_d;
+            args.k   = (const float *) k_d;
             args.sq1 = sq1;
             args.sq2 = sq2;
             args.sk1 = sq1;
             args.sk2 = sq2;
             args.l2norm = false;
-            args.v        = v_d;
+            args.v        = (const float *) v_d;
             args.sv1      = sv1;
             args.sv2      = sv2;
             args.g        = g_d;
