@@ -10,6 +10,7 @@
 #include "gdn-chunk-sm70.cuh"
 
 #include <cstdint>
+#include <type_traits>
 
 constexpr int gdn_cols_per_warp = 4;
 
@@ -544,7 +545,7 @@ static void ggml_cuda_op_gated_delta_net_t(
     }
 
 #if GGML_CUDA_GDN_CHUNK_SM70_COMPILED
-    if (ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA)) {
+    if (std::is_same<T, float>::value && ggml_cuda_has_arch(GGML_CUDA_CC_VOLTA)) {
         const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
         const int64_t n_c = ggml_cuda_gdn_chunk_sm70_n_tokens(cc, S_v, H, neqk1, n_tokens, n_seqs, rq3, kda, K);
         if (n_c > 0) {
