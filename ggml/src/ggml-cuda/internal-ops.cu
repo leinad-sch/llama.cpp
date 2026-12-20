@@ -769,8 +769,10 @@ static void host_call_serve(ggml_cuda_internal_async & as) {
 
 // one step of a wait without a system call
 static inline void host_call_relax() {
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(_MSC_VER)
     _mm_pause();
+#elif defined(__x86_64__)
+    __builtin_ia32_pause();
 #elif defined(__aarch64__) && (defined(__clang__) || defined(__GNUC__))
     __asm__ __volatile__("yield" ::: "memory");
 #elif defined(_M_ARM64)

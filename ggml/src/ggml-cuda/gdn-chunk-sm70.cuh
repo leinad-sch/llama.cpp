@@ -1,6 +1,7 @@
 #pragma once
 
 #include "common.cuh"
+#include "common-context.cuh"
 
 struct ggml_cuda_gdn_chunk_args {
     const float * q; const float * k;
