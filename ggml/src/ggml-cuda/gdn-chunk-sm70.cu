@@ -5,6 +5,7 @@
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
 
 #include "common.cuh"
+#include "common-reduce.cuh"
 #include "gdn-chunk-sm70.cuh"
 
 #include "gdn-chunk-sm70/gdn-chunk-cumsum.cuh"
