@@ -7862,6 +7862,7 @@ class GGMLQuantizationType(IntEnum):
     Q2_0    = 42
     F8_E4M3 = 43
     PTQ1_0  = 143
+    TQ1_G   = 144
 
 
 class ExpertGatingFuncType(IntEnum):
@@ -7920,6 +7921,7 @@ class LlamaFileType(IntEnum):
     MOSTLY_Q2_0          = 41  # except 1d tensors
     MOSTLY_F8_E4M3       = 42  # except 1d tensors
     MOSTLY_PTQ1_0        = 143  # except 1d tensors
+    MOSTLY_TQ1_G         = 144  # except 1d tensors
 
     GUESSED              = 1024  # not specified in the model file
 
@@ -8122,6 +8124,7 @@ GGML_QUANT_SIZES: dict[GGMLQuantizationType, tuple[int, int]] = {
     GGMLQuantizationType.Q2_0:    (64, 2 + 16),
     GGMLQuantizationType.F8_E4M3: (1, 1),
     GGMLQuantizationType.PTQ1_0:  (128, 2 + 24 + 2),
+    GGMLQuantizationType.TQ1_G:   (256, 48 + 4 + 4 + 2),
 }
 
 
