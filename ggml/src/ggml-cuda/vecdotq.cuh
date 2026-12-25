@@ -15,6 +15,8 @@
 
 #define VDR_TQ1_0_Q8_1_MMVQ 1
 
+#define VDR_TQ1_G_Q8_1_MMVQ 1
+
 #define VDR_TQ2_0_Q8_1_MMVQ 1
 
 #define VDR_Q4_0_Q8_1_MMVQ 2
@@ -611,6 +613,45 @@ static __device__ __forceinline__ float vec_dot_tq1_0_q8_1(
 
     // Divide y bias by 8 (shared by 8 threads).
     return (float) bq->d * (sumf - 0.125f * sumy);
+}
+
+static __device__ __forceinline__ float vec_dot_tq1_g_q8_1(
+    const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1, const int & kbx, const int & iqs) {
+
+    const block_tq1_g * bq = (const block_tq1_g *) vbq + kbx;
+
+    // TQ1_G stores trits packed same as TQ1_0 (256 weights in 52 bytes)
+    const int odd = ((uintptr_t) bq->qs >> 1) & 1;
+    const uint32_t * p = (const uint32_t *)((const char *) bq->qs - 2 * odd);
+
+    // Process 256 weights in 16 groups of 16
+    // Each group has its own gain from g[] array
+    // Two 128-weight chunks have different scales from s[] array
+
+    float sumf = 0.0f;
+
+#pragma unroll
+    for (int c = 0; c < 16; ++c) {
+        // Compute dot product for this 16-weight group
+        int sumi = 0;
+#pragma unroll
+        for (int j = 0; j < 16; ++j) {
+            const int e = c * 16 + j;
+            const int trit = tq1_g_symbol(bq, e);
+            const int act = (bq8_1[e / 32].qs[e % 32]);
+            sumi += (trit - 1) * act;
+        }
+
+        // Apply gain for this group
+        const float gain = kvalues_tq1_g_gain[(bq->g[c / 4] >> (2 * (c % 4))) & 3];
+
+        // Apply log scale for this 128-weight chunk
+        const float scale = kvalues_tq1_g_scale[bq->s[c / 8]];
+
+        sumf += gain * scale * (float) sumi;
+    }
+
+    return sumf;
 }
 
 static __device__ __forceinline__ float vec_dot_tq2_0_q8_1(
