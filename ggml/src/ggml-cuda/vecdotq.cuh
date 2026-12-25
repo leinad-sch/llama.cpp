@@ -644,7 +644,7 @@ static __device__ __forceinline__ float vec_dot_tq1_g_q8_1(
             const int act = (int)((const int8_t *) bq8_1[k].qs)[4 * iqs + j];
             sumi += trit * act;
         }
-        sumf += (float) bq8_1[k].d * (gain * scale * (float) sumi);
+        sumf += __low2float(bq8_1[k].ds) * (gain * scale * (float) sumi);
     }
 
     return sumf;

@@ -81,8 +81,8 @@ static __device__ __forceinline__ void dequantize_tq1_0(const void * vx, const i
 }
 
 // TQ1_G precomputed tables (from ggml-cpu/quants.c and ggml-metal/kernels/common.h)
-static constant __device__ float kvalues_tq1_g_gain[4] = {0.62f, 0.86f, 1.12f, 1.48f};
-static constant __device__ float kvalues_tq1_g_scale[256] = {
+static __constant__ float kvalues_tq1_g_gain[4] = {0.62f, 0.86f, 1.12f, 1.48f};
+static __constant__ float kvalues_tq1_g_scale[256] = {
     0.0248031411f, 0.0255299285f, 0.0262780134f, 0.0270480178f, 0.0278405845f, 0.0286563765f, 0.0294960719f, 0.0303603727f,
     0.03125f, 0.032165695f, 0.0331082232f, 0.0340783671f, 0.0350769386f, 0.0361047722f, 0.0371627212f, 0.0382516719f,
     0.0393725336f, 0.0405262373f, 0.0417137444f, 0.0429360531f, 0.0441941731f, 0.0454891622f, 0.0468220972f, 0.048194088f,
@@ -116,7 +116,7 @@ static constant __device__ float kvalues_tq1_g_scale[256] = {
     25.3984165f, 26.1426468f, 26.9086857f, 27.6971703f, 28.5087585f, 29.3441296f, 30.2039776f, 31.0890217f,
     32.0f, 32.9376717f, 33.9028206f, 34.8962479f, 35.9187851f, 36.9712868f, 38.0546265f, 39.1697121f
 };
-static constant __device__ uchar kvalues_tq1_g_pow3[5] = {1, 3, 9, 27, 81};
+static __constant__ unsigned char kvalues_tq1_g_pow3[5] = {1, 3, 9, 27, 81};
 
 static __device__ __forceinline__ int tq1_g_symbol(const block_tq1_g * x, const int e) {
     int b;
