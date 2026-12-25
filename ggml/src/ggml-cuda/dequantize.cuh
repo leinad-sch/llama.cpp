@@ -147,12 +147,12 @@ static __device__ __forceinline__ void dequantize_tq1_g(const void * vx, const i
     // Get log scale for this element's 128-weight chunk
     const float scale = kvalues_tq1_g_scale[x->s[(iqs / 128) % 2]];
 
-    // Trit value is (t - 1), multiply by gain and scale
+    // tq1_g_symbol already returns the centered trit {-1, 0, 1}
     const int t0 = tq1_g_symbol(x + ib, iqs + 0);
     const int t1 = tq1_g_symbol(x + ib, iqs + 1);
 
-    v.x = (float)(t0 - 1) * gain * scale;
-    v.y = (float)(t1 - 1) * gain * scale;
+    v.x = (float) t0 * gain * scale;
+    v.y = (float) t1 * gain * scale;
 }
 
 static __device__ __forceinline__ void dequantize_tq2_0(const void * vx, const int64_t ib, const int iqs, float2 & v) {

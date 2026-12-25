@@ -111,6 +111,9 @@ typedef sycl::half2 ggml_half2;
 #define QI_TQ1_0 (QK_K / 32)
 #define QR_TQ1_0 1
 
+#define QI_TQ1_G (QK_K / 32)
+#define QR_TQ1_G 1
+
 #define QI_TQ2_0 (QK_K / 32)
 #define QR_TQ2_0 1
 

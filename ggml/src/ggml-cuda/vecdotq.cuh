@@ -2,6 +2,7 @@
 
 #include "common-float.cuh"
 #include "common-math.cuh"
+#include "dequantize.cuh"
 #include "quantize-unpack.cuh"
 
 #include <cstdint>
@@ -620,35 +621,30 @@ static __device__ __forceinline__ float vec_dot_tq1_g_q8_1(
 
     const block_tq1_g * bq = (const block_tq1_g *) vbq + kbx;
 
-    // TQ1_G stores trits packed same as TQ1_0 (256 weights in 52 bytes)
-    const int odd = ((uintptr_t) bq->qs >> 1) & 1;
-    const uint32_t * p = (const uint32_t *)((const char *) bq->qs - 2 * odd);
-
-    // Process 256 weights in 16 groups of 16
-    // Each group has its own gain from g[] array
-    // Two 128-weight chunks have different scales from s[] array
+    // This thread owns 4 weights per q8_1 block: positions 4*iqs .. 4*iqs+3.
+    // A TQ1_G block spans 8 q8_1 blocks; kbx is the absolute block index, so the
+    // position within this block is kbx % 8. The 4 weights sit inside one
+    // 16-weight gain group ((kbx % 8) / 4) and one 128-weight scale chunk
+    // ((kbx % 8) / 4), so gain and scale are constant across the block.
+    const int kb_local = kbx & 7;
+    const int gain_idx = kb_local >> 2;
+    const int gain_sel = kb_local & 3;
+    const float gain = kvalues_tq1_g_gain[(bq->g[gain_idx] >> (2 * gain_sel)) & 3];
+    const float scale = kvalues_tq1_g_scale[bq->s[kb_local >> 2]];
 
     float sumf = 0.0f;
 
 #pragma unroll
-    for (int c = 0; c < 16; ++c) {
-        // Compute dot product for this 16-weight group
+    for (int k = 0; k < 8; ++k) {
         int sumi = 0;
 #pragma unroll
-        for (int j = 0; j < 16; ++j) {
-            const int e = c * 16 + j;
+        for (int j = 0; j < 4; ++j) {
+            const int e = 32 * k + 4 * iqs + j;
             const int trit = tq1_g_symbol(bq, e);
-            const int act = (bq8_1[e / 32].qs[e % 32]);
-            sumi += (trit - 1) * act;
+            const int act = (int)((const int8_t *) bq8_1[k].qs)[4 * iqs + j];
+            sumi += trit * act;
         }
-
-        // Apply gain for this group
-        const float gain = kvalues_tq1_g_gain[(bq->g[c / 4] >> (2 * (c % 4))) & 3];
-
-        // Apply log scale for this 128-weight chunk
-        const float scale = kvalues_tq1_g_scale[bq->s[c / 8]];
-
-        sumf += gain * scale * (float) sumi;
+        sumf += (float) bq8_1[k].d * (gain * scale * (float) sumi);
     }
 
     return sumf;
