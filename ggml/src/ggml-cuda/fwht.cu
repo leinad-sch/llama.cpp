@@ -9,7 +9,8 @@
 
 template <int N, typename T>
 __launch_bounds__(4*ggml_cuda_get_physical_warp_size(), 1)
-__global__ void fwht_cuda(const T * src, float * dst, const int64_t n_rows, const float scale) {
+__global__ void fwht_cuda(const T * src, float * dst, const int64_t n_rows, const float scale,
+                         const half * __restrict__ sign, const int64_t sign_chunks) {
     constexpr int warp_size = ggml_cuda_get_physical_warp_size();
 
     const int64_t r = (int64_t) blockIdx.x * blockDim.y + threadIdx.y;
@@ -20,6 +21,9 @@ __global__ void fwht_cuda(const T * src, float * dst, const int64_t n_rows, cons
 
     src += r * N;
     dst += r * N;
+    if (sign) {
+        sign += (r % sign_chunks) * N;
+    }
 
     static constexpr int el_w = N / warp_size;
     float     reg[el_w];
@@ -28,7 +32,10 @@ __global__ void fwht_cuda(const T * src, float * dst, const int64_t n_rows, cons
     ggml_cuda_pdl_sync();
 #pragma unroll
     for (int i = 0; i < el_w; ++i) {
-        reg[i] = ggml_cuda_cast<float>(src[i * warp_size + lane]) * scale;
+        const int j = i * warp_size + lane;
+        // Same order as mul then fwht: (x * sign) * scale.
+        reg[i] = (sign ? ggml_cuda_cast<float>(src[j]) * __half2float(sign[j])
+                       : ggml_cuda_cast<float>(src[j])) * scale;
     }
 
 #pragma unroll
@@ -168,16 +175,16 @@ static bool ggml_cuda_op_fwht_impl(ggml_backend_cuda_context & ctx, const ggml_t
 
     switch (n) {
         case 64:
-            ggml_cuda_kernel_launch(fwht_cuda<64, T>, launch_params, src_d, dst_d, rows, scale);
+            ggml_cuda_kernel_launch(fwht_cuda<64, T>, launch_params, src_d, dst_d, rows, scale, nullptr, (int64_t) 1);
             return true;
         case 128:
-            ggml_cuda_kernel_launch(fwht_cuda<128, T>, launch_params, src_d, dst_d, rows, scale);
+            ggml_cuda_kernel_launch(fwht_cuda<128, T>, launch_params, src_d, dst_d, rows, scale, nullptr, (int64_t) 1);
             return true;
         case 256:
-            ggml_cuda_kernel_launch(fwht_cuda<256, T>, launch_params, src_d, dst_d, rows, scale);
+            ggml_cuda_kernel_launch(fwht_cuda<256, T>, launch_params, src_d, dst_d, rows, scale, nullptr, (int64_t) 1);
             return true;
         case 512:
-            ggml_cuda_kernel_launch(fwht_cuda<512, T>, launch_params, src_d, dst_d, rows, scale);
+            ggml_cuda_kernel_launch(fwht_cuda<512, T>, launch_params, src_d, dst_d, rows, scale, nullptr, (int64_t) 1);
             return true;
         default:
             break;
@@ -241,4 +248,37 @@ bool ggml_cuda_op_fwht(ggml_backend_cuda_context & ctx, const ggml_tensor * src,
         default:
             return false;
     }
+}
+
+bool ggml_cuda_op_fwht_signed(ggml_backend_cuda_context & ctx, const ggml_tensor * src,
+                             const ggml_tensor * sign, int64_t sign_chunks, ggml_tensor * dst) {
+    GGML_ASSERT(sign->type == GGML_TYPE_F16);
+    GGML_ASSERT(sign->ne[0] == sign_chunks * 512);
+    GGML_ASSERT(src->ne[0] == sign->ne[0]);
+
+    const int     n    = 512;
+    const int64_t rows = ggml_nelements(src) / n;
+    if (rows <= 0) {
+        return true;
+    }
+
+    const float * src_d = (const float *) src->data;
+    float *       dst_d = (float *) dst->data;
+    const half *  sign_d = (const half *) sign->data;
+
+    const int warp_size = ggml_cuda_info().devices[ggml_cuda_get_device()].warp_size;
+    const int rows_per_block = 4;
+
+    const int64_t num_blocks = (rows + rows_per_block - 1) / rows_per_block;
+
+    cudaStream_t stream = ctx.stream();
+    dim3         grid_dims(num_blocks, 1, 1);
+    dim3         block_dims(warp_size, rows_per_block, 1);
+    const ggml_cuda_kernel_launch_params launch_params =
+        ggml_cuda_kernel_launch_params(grid_dims, block_dims, 0, stream);
+
+    const float scale = 1 / sqrtf((float) n);
+
+    ggml_cuda_kernel_launch(fwht_cuda<512, float>, launch_params, src_d, dst_d, rows, scale, sign_d, sign_chunks);
+    return true;
 }

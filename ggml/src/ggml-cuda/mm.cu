@@ -7,6 +7,7 @@
 #include "fwht.cuh"
 #include "getrows.cuh"
 #include "mmq-few.cuh"
+#include "puli_t1.cuh"
 #include "mmvf.cuh"
 #include "mmvq.cuh"
 #include "mm-small-k.cuh"
@@ -439,6 +440,14 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
 
     if (ggml_cuda_op_mul_mat_use_fwht(dst) && ggml_cuda_op_fwht(ctx, src1, dst)) {
         return false;
+    }
+
+    if (src0->type == GGML_TYPE_PULI_T1 && ggml_cuda_puli_t1_can_repack(src0)
+            && src1->type == GGML_TYPE_F32 && dst->type == GGML_TYPE_F32
+            && ne02 == 1 && ne03 == 1 && ne12 == 1 && ne13 == 1
+            && (ne00 % MATRIX_ROW_PADDING) == 0 && dst->nb[0] == sizeof(float)) {
+        ggml_cuda_mul_mat_puli_t1_soa(ctx, src0, src1, dst);
+        return;
     }
 
     // mmvq and mmq can fold the weight scale (src[2]) into their epilogue for NVFP4 per-tensor scales, few-row mmq for F8_E4M3

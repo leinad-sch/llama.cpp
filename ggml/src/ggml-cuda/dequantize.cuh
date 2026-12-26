@@ -31,6 +31,24 @@ static __device__ __forceinline__ void dequantize_q1_0(const void * vx, const in
     v.y = (2*bit_1 - 1) * d;
 }
 
+// PULI_T1: 5 base-3 trits per byte, 2-bit gain per 16 weights, uint8 log scale per 128.
+static __device__ __forceinline__ void dequantize_puli_t1(const void * vx, const int64_t ib, const int iqs, float2 & v){
+    const block_puli_t1 * x = (const block_puli_t1 *) vx;
+    const uint8_t * qs = x[ib].qs;
+
+    const uint8_t pow3[5] = {1, 3, 9, 27, 81};
+    const float   gain_lut[4] = {0.62f, 0.86f, 1.12f, 1.48f};
+
+    const float d = exp2f((x[ib].s - 128.0f) / 24.0f);
+    const float g = gain_lut[(x[ib].g[iqs >> 6] >> (2*((iqs >> 4) & 3))) & 3];
+
+    const int t0 = (qs[ iqs      / 5] / pow3[ iqs      % 5]) % 3 - 1;
+    const int t1 = (qs[(iqs + 1) / 5] / pow3[(iqs + 1) % 5]) % 3 - 1;
+
+    v.x = t0 * g * d;
+    v.y = t1 * g * d;
+}
+
 static __device__ __forceinline__ void dequantize_q2_0(const void * vx, const int64_t ib, const int iqs, float2 & v){
     const block_q2_0 * x = (const block_q2_0 *) vx;
 

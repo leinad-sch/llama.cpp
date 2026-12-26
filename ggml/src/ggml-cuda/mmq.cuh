@@ -1057,3 +1057,12 @@ void mul_mat_q_case(ggml_backend_cuda_context & ctx, const mmq_args & args, cuda
         mul_mat_q_switch_fusion<type, fallback, prec_src1>(ctx, args, stream);
     }
 }
+
+void ggml_cuda_mul_mat_q_q8_0_raw(
+        ggml_backend_cuda_context & ctx, const char * src0_q8_0_d,
+        int64_t ne00, int64_t ne01_tile, const char * src1_q8_1_d,
+        const ggml_tensor * src1, ggml_tensor * dst, int64_t row0_dst);
+
+void ggml_cuda_quantize_mmq_q8_1_for_q8_0(
+        ggml_backend_cuda_context & ctx, const ggml_tensor * src1,
+        ggml_cuda_pool_alloc<char> & src1_q8_1, int64_t ne01_max);

@@ -319,6 +319,16 @@ typedef struct {
 } block_ptq1_0;
 static_assert(sizeof(block_ptq1_0) == sizeof(ggml_half) + QK_PTQ1_0 / 64 + (QK_PTQ1_0 - 4 * QK_PTQ1_0 / 64) / 5, "wrong ptq1_0 block size/padding");
 
+// Puli ternary, 1.8125 bpw: 5 base-3 trits per byte, one uint8 log scale per 128 weights,
+// 2-bit gain indices (four per byte, one per 16 weights)
+#define QK_PULI_T1 128
+typedef struct {
+    uint8_t qs[(QK_PULI_T1 + 4) / 5];
+    uint8_t g[QK_PULI_T1 / 64];
+    uint8_t s;
+} block_puli_t1;
+static_assert(sizeof(block_puli_t1) == 29, "wrong puli_t1 block size/padding");
+
 //
 // Super-block quantization structures
 //

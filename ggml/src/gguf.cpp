@@ -1223,7 +1223,12 @@ const int64_t * gguf_get_tensor_ne(const struct gguf_context * ctx, int64_t tens
 
 enum ggml_type gguf_get_tensor_type(const struct gguf_context * ctx, int64_t tensor_id) {
     GGML_ASSERT(tensor_id >= 0 && tensor_id < gguf_get_n_tensors(ctx));
-    return ctx->info[tensor_id].t.type;
+    const enum ggml_type type = ctx->info[tensor_id].t.type;
+    // legacy Puli ggufs stored PULI_T1 as 43, which is now F8_E4M3; remap when puli.* metadata is present
+    if (type == GGML_TYPE_F8_E4M3 && gguf_find_key(ctx, "puli.format") >= 0) {
+        return GGML_TYPE_PULI_T1;
+    }
+    return type;
 }
 
 size_t gguf_get_tensor_size(const struct gguf_context * ctx, int64_t tensor_id) {
