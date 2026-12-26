@@ -625,24 +625,20 @@ static __device__ __forceinline__ float vec_dot_tq1_g_q8_1(
 #pragma unroll
     for (int i = 0; i < VDR_TQ1_G_Q8_1_MMVQ; ++i) {
         const int s = iqs + i;
-        const int k = s >> 2;
-        const int r = s & 3;
+        const block_q8_1 * __restrict__ bq = bq8_1 + s;
+        const float scale = kvalues_tq1_g_scale[b8->s[s >> 2]];
 #pragma unroll
         for (int hc = 0; hc < 2; ++hc) {
             const int c = 2 * s + hc;
-            int sumi = 0;
-            int sumb = 0;
+            const float gain = kvalues_tq1_g_gain[(b8->g[c >> 2] >> (2 * (c & 3))) & 3];
+            int tsum = 0;
 #pragma unroll
-            for (int j = 0; j < 4; ++j) {
-                const chunk_t ch = chunk_t(r * 4 + j, b8);
-                const int t = (ch.q * 3) >> 8;
-                const int act = (int) bq8_1[k].qs[4 * r + j];
-                sumi += (t - 1) * act;
-                sumb += act;
+            for (int k = 0; k < 16; ++k) {
+                const chunk_t ch = chunk_t(c * 16 + k, b8);
+                const int t = ((ch.q * 3) >> 8) - 1;
+                tsum += t * (int) bq->qs[16 * hc + k];
             }
-            const float scale = kvalues_tq1_g_scale[b8->s[c >> 3]];
-            const float gain  = kvalues_tq1_g_gain[(b8->g[c >> 2] >> (2 * (c & 3))) & 3];
-            sumf += __low2float(bq8_1[k].ds) * (gain * scale * (float) (sumi - sumb));
+            sumf += gain * scale * __low2float(bq->ds) * (float) tsum;
         }
     }
 
