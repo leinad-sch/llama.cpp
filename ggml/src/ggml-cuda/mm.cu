@@ -447,7 +447,7 @@ static bool ggml_cuda_mul_mat(ggml_backend_cuda_context & ctx, const ggml_tensor
             && ne02 == 1 && ne03 == 1 && ne12 == 1 && ne13 == 1
             && (ne00 % MATRIX_ROW_PADDING) == 0 && dst->nb[0] == sizeof(float)) {
         ggml_cuda_mul_mat_puli_t1_soa(ctx, src0, src1, dst);
-        return;
+        return true;
     }
 
     // mmvq and mmq can fold the weight scale (src[2]) into their epilogue for NVFP4 per-tensor scales, few-row mmq for F8_E4M3

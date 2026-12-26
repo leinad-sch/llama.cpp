@@ -422,14 +422,18 @@ void ggml_cuda_quantize_mmq_q8_1_for_q8_0(
     const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
     const bool fallback = ne01_max % 128 != 0;
 
+    const size_t smpbo = ggml_cuda_info().devices[ggml_cuda_get_device()].smpbo;
+    int nthreads_best = 0;
+    const int J_best = ggml_cuda_mmq_get_J_best(GGML_TYPE_Q8_0, ne11, fallback, cc, smpbo, GGML_PREC_Q8, &nthreads_best);
+
     const size_t nbytes_src1_q8_1 = (size_t)ne13*ne12 * ne11*ne10_padded * sizeof(block_q8_1_mmq)/QK8_1_MMQ +
-        ggml_cuda_mmq_get_J_max(GGML_TYPE_Q8_0, fallback, cc, ne11) * sizeof(block_q8_1_mmq);
+        ((size_t)J_best * sizeof(block_q8_1_mmq) + nthreads_best * sizeof(int) - 1) / QK8_1_MMQ * QK8_1_MMQ;
     src1_q8_1.alloc(nbytes_src1_q8_1);
 
     const int64_t s11 = src1->nb[1] / ts_src1;
     const int64_t s12 = src1->nb[2] / ts_src1;
     const int64_t s13 = src1->nb[3] / ts_src1;
-    quantize_mmq_q8_1_cuda((const float *) src1->data, nullptr, src1_q8_1.get(), GGML_TYPE_Q8_0,
+    quantize_mmq_q8_1_cuda((const float *) src1->data, src1->type, nullptr, src1_q8_1.get(), GGML_TYPE_Q8_0,
                            ne10, s11, s12, s13, ne10_padded, ne11, ne12, ne13, ctx.stream());
     CUDA_CHECK(cudaGetLastError());
 }
@@ -460,12 +464,12 @@ void ggml_cuda_mul_mat_q_q8_0_raw(
 
     const mmq_args args = {
         src0_q8_0_d, GGML_TYPE_Q8_0, (const int *) src1_q8_1_d, nullptr, nullptr, (float *) dst->data + row0_dst,
-        nullptr,
+        GGML_TYPE_F32, nullptr,
         ne00, ne01_tile, ne1, s01, ne11, s1,
         1, ne12, 0, s12_q, s2,
         1, ne13, 0, s13_q, s3,
-        ne1, ne1};
-    mul_mat_q_case<GGML_TYPE_Q8_0>(ctx, args, ctx.stream());
+        ne1, ne1, GGML_CUDA_FUSION_DEVICE_NONE};
+    mul_mat_q_case<GGML_TYPE_Q8_0, GGML_PREC_Q8>(ctx, args, ctx.stream());
 }
 
 bool ggml_cuda_should_use_mmq(enum ggml_type type, int cc, int64_t ne11, int64_t n_experts) {
