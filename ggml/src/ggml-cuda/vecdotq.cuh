@@ -619,7 +619,7 @@ static __device__ __forceinline__ float vec_dot_tq1_0_q8_1(
 static __device__ __forceinline__ float vec_dot_tq1_g_q8_1(
     const void * __restrict__ vbq, const block_q8_1 * __restrict__ bq8_1, const int & kbx, const int & iqs) {
 
-    const block_tq1_g * __restrict__ b8 = (const block_tq1_g * __restrict__) vbq + kbx;
+    const block_tq1_g * __restrict__ b8 = (const block_tq1_g *) vbq + kbx;
     float sumf = 0.0f;
 
 #pragma unroll

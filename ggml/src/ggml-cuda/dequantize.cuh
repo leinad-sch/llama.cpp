@@ -141,7 +141,7 @@ struct chunk_t {
 };
 
 static __device__ __forceinline__ void dequantize_tq1_g(const void * vx, const int64_t ib, const int iqs, float2 & v) {
-    const block_tq1_g * __restrict__ bq = (const block_tq1_g * __restrict__) vx + ib;
+    const block_tq1_g * __restrict__ bq = (const block_tq1_g *) vx + ib;
     const float scale = kvalues_tq1_g_scale[bq->s[iqs / 128]];
     const int gidx = iqs / 16;
     const float gain = kvalues_tq1_g_gain[(bq->g[gidx / 4] >> (2 * (gidx % 4))) & 3];
