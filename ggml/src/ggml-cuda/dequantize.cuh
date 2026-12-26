@@ -118,41 +118,40 @@ static __constant__ float kvalues_tq1_g_scale[256] = {
 };
 static __constant__ unsigned char kvalues_tq1_g_pow3[5] = {1, 3, 9, 27, 81};
 
-static __device__ __forceinline__ int tq1_g_symbol(const block_tq1_g * x, const int e) {
-    int b;
-    int n;
-
-    if (e < 160) {
-        b = x->qs[e % 32];
-        n = e / 32;
-    } else if (e < 240) {
-        b = x->qs[32 + (e - 160) % 16];
-        n = (e - 160) / 16;
-    } else {
-        b = x->qh[(e - 240) % 4];
-        n = (e - 240) / 4;
+// Decode element idx from a TQ1_G block (matches tq1_g_chunk in ggml-quants.c)
+struct chunk_t {
+    int q;
+    __device__ chunk_t(const int idx, const block_tq1_g * b) {
+        const int c = idx / 16;   // 16-weight chunk 0..15
+        const int k = idx % 16;   // position within the chunk
+        unsigned char byte;
+        unsigned char pow3;
+        if (c < 10) {
+            byte = b->qs[16 * (c % 2) + k];
+            pow3 = kvalues_tq1_g_pow3[c / 2];
+        } else if (c < 15) {
+            byte = b->qs[32 + k];
+            pow3 = kvalues_tq1_g_pow3[c - 10];
+        } else {
+            byte = b->qh[k % 4];
+            pow3 = kvalues_tq1_g_pow3[k / 4];
+        }
+        q = byte * pow3;
     }
-
-    const int y = (b * kvalues_tq1_g_pow3[n]) & 0xFF;
-    return ((y * 3) >> 8) - 1;
-}
+};
 
 static __device__ __forceinline__ void dequantize_tq1_g(const void * vx, const int64_t ib, const int iqs, float2 & v) {
-    const block_tq1_g * x = (const block_tq1_g *) vx;
+    const block_tq1_g * __restrict__ bq = (const block_tq1_g * __restrict__) vx + ib;
+    const float scale = kvalues_tq1_g_scale[bq->s[iqs / 128]];
+    const int gidx = iqs / 16;
+    const float gain = kvalues_tq1_g_gain[(bq->g[gidx / 4] >> (2 * (gidx % 4))) & 3];
+    const float scale_gain = scale * gain;
 
-    // Get gain for this element's 16-weight group
-    const int group = iqs / 16;
-    const float gain = kvalues_tq1_g_gain[(x->g[group / 4] >> (2 * (group % 4))) & 3];
+    const chunk_t c0(iqs + 0, bq);
+    const chunk_t c1(iqs + 1, bq);
 
-    // Get log scale for this element's 128-weight chunk
-    const float scale = kvalues_tq1_g_scale[x->s[iqs / 128]];
-
-    // tq1_g_symbol already returns the centered trit {-1, 0, 1}
-    const int t0 = tq1_g_symbol(x + ib, iqs + 0);
-    const int t1 = tq1_g_symbol(x + ib, iqs + 1);
-
-    v.x = (float) t0 * gain * scale;
-    v.y = (float) t1 * gain * scale;
+    v.x = ((float) (((c0.q * 3) >> 8) - 1)) * scale_gain;
+    v.y = ((float) (((c1.q * 3) >> 8) - 1)) * scale_gain;
 }
 
 static __device__ __forceinline__ void dequantize_tq2_0(const void * vx, const int64_t ib, const int iqs, float2 & v) {
