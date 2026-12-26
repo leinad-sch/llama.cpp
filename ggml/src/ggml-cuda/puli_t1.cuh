@@ -599,7 +599,7 @@ static inline void ggml_cuda_mul_mat_puli_t1_soa(
                 (int) s11, (int) s12, (int) s13, (int) ((ne10_padded + 255) / 256));
         // This reads src1 into the Q8_1 scratch. It must stay before the dst
         // zeroing (split-K atomics) and the GEMV below, so dst may alias src1.
-        quantize_row_q8_1_cuda((const float *)src1->data, nullptr, src1_q8_1.get(), GGML_TYPE_PULI_T1,
+        quantize_row_q8_1_cuda((const float *)src1->data, src1->type, src1_q8_1.get(),
                                ne10, s11, s12, s13, ne10_padded, 1, 1, 1, stream);
 
         const uint8_t * base = (const uint8_t *)src0->data;

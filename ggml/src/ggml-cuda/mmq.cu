@@ -462,13 +462,26 @@ void ggml_cuda_mul_mat_q_q8_0_raw(
     const int64_t s12_q = ne11 * ne10_padded * sizeof(block_q8_1) / (QK8_1 * sizeof(int));
     const int64_t s13_q = ne12 * s12_q;
 
+    const int    id    = ggml_cuda_get_device();
+    const int    cc    = ggml_cuda_info().devices[id].cc;
+    const size_t smpbo = ggml_cuda_info().devices[id].smpbo;
+
+    int J_best = 0;
+    int nthreads_best = 0;
+    J_best = ggml_cuda_mmq_get_J_best(GGML_TYPE_Q8_0, ne11, false, cc, smpbo, GGML_PREC_Q8, &nthreads_best);
+    GGML_ASSERT(J_best > 0);
+
+    const int ntj = (ne1 + J_best - 1) / J_best;
+
+    ggml_cuda_mm_fusion_args_device fusion_device = {};
+
     const mmq_args args = {
         src0_q8_0_d, GGML_TYPE_Q8_0, (const int *) src1_q8_1_d, nullptr, nullptr, (float *) dst->data + row0_dst,
         GGML_TYPE_F32, nullptr,
         ne00, ne01_tile, ne1, s01, ne11, s1,
         1, ne12, 0, s12_q, s2,
         1, ne13, 0, s13_q, s3,
-        ne1, ne1, GGML_CUDA_FUSION_DEVICE_NONE};
+        ntj, J_best, fusion_device};
     mul_mat_q_case<GGML_TYPE_Q8_0, GGML_PREC_Q8>(ctx, args, ctx.stream());
 }
 

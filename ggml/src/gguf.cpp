@@ -728,6 +728,10 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
                 ok = false;
                 break;
             }
+            // remap legacy PULI_T1 (stored as 43) to the current enum slot 144
+            if (type == (int) GGML_TYPE_F8_E4M3 && gguf_find_key(ctx, "puli.format") >= 0) {
+                type = (int) GGML_TYPE_PULI_T1;
+            }
             info.t.type = ggml_type(type);
             const size_t  type_size = ggml_type_size(info.t.type);
             const int64_t blck_size = ggml_blck_size(info.t.type);
