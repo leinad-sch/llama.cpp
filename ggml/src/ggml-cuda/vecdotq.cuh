@@ -622,29 +622,29 @@ static __device__ __forceinline__ float vec_dot_tq1_g_q8_1(
     const block_tq1_g * bq = (const block_tq1_g *) vbq + kbx;
 
     // This thread owns 4 weights per q8_1 block: positions 4*iqs .. 4*iqs+3.
-    // A TQ1_G block spans 8 q8_1 blocks; kbx is the absolute block index, so the
-    // position within this block is kbx % 8. The 4 weights sit inside one
-    // 16-weight gain group ((kbx % 8) / 4) and one 128-weight scale chunk
-    // ((kbx % 8) / 4), so gain and scale are constant across the block.
-    const int kb_local = kbx & 7;
-    const int gain_idx = kb_local >> 2;
-    const int gain_sel = kb_local & 3;
-    const float gain = kvalues_tq1_g_gain[(bq->g[gain_idx] >> (2 * gain_sel)) & 3];
-    const float scale = kvalues_tq1_g_scale[bq->s[kb_local >> 2]];
-
+    // A TQ1_G block spans 8 q8_1 blocks (k = 0..7). The 16-weight gain group of a
+    // position e is e/16; for the 4 weights this thread handles in q8_1 block k
+    // that group is 2*k + (iqs/4), so the gain changes with k.
     float sumf = 0.0f;
 
 #pragma unroll
     for (int k = 0; k < 8; ++k) {
         int sumi = 0;
+        int sumb = 0;
 #pragma unroll
         for (int j = 0; j < 4; ++j) {
             const int e = 32 * k + 4 * iqs + j;
             const int trit = tq1_g_symbol(bq, e);
             const int act = (int)((const int8_t *) bq8_1[k].qs)[4 * iqs + j];
             sumi += trit * act;
+            sumb += act;
         }
-        sumf += __low2float(bq8_1[k].ds) * (gain * scale * (float) sumi);
+        // Gain group and 128-weight scale chunk for q8_1 block k:
+        // s[0] covers weights 0..127, s[1] covers 128..255.
+        const int group = 2 * k + (iqs >> 2);
+        const float gain  = kvalues_tq1_g_gain[(bq->g[group >> 2] >> (2 * (group & 3))) & 3];
+        const float scale = kvalues_tq1_g_scale[bq->s[(32 * k + 4 * iqs) >> 7]];
+        sumf += __low2float(bq8_1[k].ds) * (gain * scale * (float) (sumi - sumb));
     }
 
     return sumf;

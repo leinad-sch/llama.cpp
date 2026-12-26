@@ -622,6 +622,10 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
         }
     }
 
+    // PULI models store their ternary tensors as type 43 (F8_E4M3) because the format
+    // predates GGML_TYPE_PULI_T1. The puli.format marker tells us to remap them.
+    const bool is_puli = gguf_find_key(ctx, "puli.format") != -1;
+
     // read the tensor info
     std::unordered_set<std::string> seen_tensor_names;
 
@@ -727,6 +731,10 @@ static struct gguf_context * gguf_init_from_reader(const struct gguf_reader & gr
                     __func__, info.t.name, type, GGML_TYPE_COUNT);
                 ok = false;
                 break;
+            }
+            // PULI ternary tensors are stored as F8_E4M3 (43); remap to PULI_T1
+            if (is_puli && type == GGML_TYPE_F8_E4M3) {
+                type = GGML_TYPE_PULI_T1;
             }
             info.t.type = ggml_type(type);
             const size_t  type_size = ggml_type_size(info.t.type);

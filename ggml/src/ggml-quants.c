@@ -2662,6 +2662,21 @@ void dequantize_row_tq1_g(const block_tq1_g * GGML_RESTRICT x, float * GGML_REST
     }
 }
 
+void dequantize_row_puli_t1(const block_puli_t1 * GGML_RESTRICT x, float * GGML_RESTRICT y, int64_t k) {
+    assert(k % QK_PULI_T1 == 0);
+    const int64_t nb = k / QK_PULI_T1;
+    const uint8_t pow3[5] = {1, 3, 9, 27, 81};
+    const float gain_lut[4] = {0.62f, 0.86f, 1.12f, 1.48f};
+    for (int64_t i = 0; i < nb; ++i) {
+        const float d = exp2f((float) (x[i].s - 128) / 24.0f);
+        for (int64_t j = 0; j < QK_PULI_T1; ++j) {
+            const int trit = (x[i].qs[j / 5] / pow3[j % 5]) % 3 - 1;
+            const int gain = (x[i].g[j / 64] >> (2 * ((j / 16) % 4))) & 3;
+            *y++ = (float) trit * gain_lut[gain] * d;
+        }
+    }
+}
+
 // Reference quantizer: mean-abs scale per 128, best gain per 16. Puli's own weights are converted, not quantized.
 void quantize_row_tq1_g_ref(const float * GGML_RESTRICT x, block_tq1_g * GGML_RESTRICT y, int64_t k) {
     assert(k % QK_TQ1_G == 0);

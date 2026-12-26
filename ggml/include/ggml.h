@@ -262,7 +262,8 @@ extern "C" {
         GGML_TYPE_F8_E4M3 = 43,
         GGML_TYPE_PTQ1_0  = 143, // ternary, group 128
         GGML_TYPE_TQ1_G   = 144, // ternary, gain per 16, log scale per 128 (Loyal Puli)
-        GGML_TYPE_COUNT   = 145,
+        GGML_TYPE_PULI_T1 = 145, // ternary, 1.8125 bpw (glimmer-ternary, Loyal Puli)
+        GGML_TYPE_COUNT   = 146,
     };
 
     // [TAG_GGML_PREC]

@@ -145,7 +145,7 @@ static __device__ __forceinline__ void dequantize_tq1_g(const void * vx, const i
     const float gain = kvalues_tq1_g_gain[(x->g[group / 4] >> (2 * (group % 4))) & 3];
 
     // Get log scale for this element's 128-weight chunk
-    const float scale = kvalues_tq1_g_scale[x->s[(iqs / 128) % 2]];
+    const float scale = kvalues_tq1_g_scale[x->s[iqs / 128]];
 
     // tq1_g_symbol already returns the centered trit {-1, 0, 1}
     const int t0 = tq1_g_symbol(x + ib, iqs + 0);
