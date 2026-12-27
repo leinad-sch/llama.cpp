@@ -229,6 +229,9 @@ if (NOT WIN32 OR NOT BUILD_SHARED_LIBS)
 
 endif()
 
+# uses only public API, so it runs on all platforms and with shared libraries
+llama_build_and_test(test-recurrent-state-quant.cpp LABEL behavior LINK llama)
+
 llama_build(test-llama-archs.cpp)
 if (GGML_CPU AND (NOT WIN32 OR NOT BUILD_SHARED_LIBS))
     llama_build(test-fp8.cpp)
