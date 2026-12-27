@@ -646,6 +646,7 @@ struct common_params {
 
     ggml_type cache_type_k = GGML_TYPE_F16; // KV cache data type for the K
     ggml_type cache_type_v = GGML_TYPE_F16; // KV cache data type for the V
+    ggml_type cache_type_s = GGML_TYPE_F32; // recurrent / SSM state cache data type (f32, f16, bf16, q8_0)
     ggml_type act_type     = GGML_TYPE_F32; // activation data type (BF16 only where supported)
 
     ggml_type cache_type_k_swa = GGML_TYPE_COUNT; // KV cache data type for the K of the SWA layers, COUNT = same as cache_type_k
